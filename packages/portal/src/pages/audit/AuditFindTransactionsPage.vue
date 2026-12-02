@@ -11,6 +11,7 @@ import {
     type LocationQueryValue,
 } from 'vue-router';
 import {apiClient} from '../../api/client';
+import AuditTimestamp from '../../components/AuditTimestamp.vue';
 import PageSizeDialog from '../../components/PageSizeDialog.vue';
 import PaginationInfoBar from '../../components/PaginationInfoBar.vue';
 import PrettyJsonViewer from '../../components/PrettyJsonViewer.vue';
@@ -18,6 +19,7 @@ import SearchCriteriaForm from '../../components/SearchCriteriaForm.vue';
 import StatusDialog from '../../components/StatusDialog.vue';
 import TimeZoneSelector from '../../components/TimeZoneSelector.vue';
 import { useReportDownloadState } from '../../composables/useDownloadReportState';
+import {auditDateTimeFormatter, formatAuditDateTime} from '../../modules/audit/date-time';
 import {fetchAuditFspOptions, type AuditFspOption} from '../../modules/audit/fsp-options-api';
 import {authStore} from '../../stores/auth.store';
 import {
@@ -27,7 +29,6 @@ import {
 import type {
     CountResponse,
     CursorDirection,
-    DateTimeDisplayParts,
     FilterField,
     PageInfo,
     QueryResponse,
@@ -45,6 +46,7 @@ const emit = defineEmits<{
     (event: 'update:selectedTimeZone', value: string): void;
 }>();
 
+const dateTimeFormatter = computed(() => auditDateTimeFormatter(props.selectedTimeZone));
 const route = useRoute();
 const router = useRouter();
 
@@ -1012,7 +1014,7 @@ const formatValue = (value: unknown): string => {
 };
 
 const formatDateInTimeZone = (value: string): string => {
-    const parts = toDateTimeParts(value);
+    const parts = formatAuditDateTime(value, dateTimeFormatter.value);
 
     if (parts == null) {
         return value;
@@ -1023,7 +1025,7 @@ const formatDateInTimeZone = (value: string): string => {
 
 const disputeResolutionTime = computed(() => {
     const value = selectedTransaction.value?.record.disputeResolvedAt;
-    return typeof value === 'string' && toDateTimeParts(value) ? value : null;
+    return typeof value === 'string' && formatAuditDateTime(value, dateTimeFormatter.value) ? value : null;
 });
 
 const formatOptionalValue = (value: unknown): string => {
@@ -1166,75 +1168,6 @@ const getScenarioDisplay = (record: Record<string, unknown>): {scenario: string;
     };
 };
 
-const toDateTimeParts = (value: unknown): DateTimeDisplayParts | null => {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const parsed = new Date(value);
-
-    if (Number.isNaN(parsed.getTime())) {
-        return null;
-    }
-
-    const dateParts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: props.selectedTimeZone,
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-    }).formatToParts(parsed);
-
-    const day = dateParts.find((part: Intl.DateTimeFormatPart): boolean => part.type === 'day')?.value ?? '';
-    const year = dateParts.find((part: Intl.DateTimeFormatPart): boolean => part.type === 'year')?.value ?? '';
-
-    const month = new Intl.DateTimeFormat('en-GB', {
-        timeZone: props.selectedTimeZone,
-        month: 'short',
-    }).format(parsed);
-    const date = `${day}-${month}-${year}`;
-
-    const time = new Intl.DateTimeFormat('en-GB', {
-        timeZone: props.selectedTimeZone,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-    }).format(parsed);
-
-    // `shortOffset` yields a uniform GMT±HH:MM label for every zone (e.g. "GMT+1"),
-    // instead of `short`, which mixes abbreviations like "BST"/"EST" with GMT offsets.
-    const zone = new Intl.DateTimeFormat('en-GB', {
-        timeZone: props.selectedTimeZone,
-        timeZoneName: 'shortOffset',
-    }).formatToParts(parsed)
-        .find((part: Intl.DateTimeFormatPart): boolean => part.type === 'timeZoneName')
-        ?.value ?? props.selectedTimeZone;
-
-    return {
-        date,
-        time,
-        zone,
-    };
-};
-
-const toDisplayDateTime = (value: unknown): {dateTime: string; zone: string; hasValue: boolean} => {
-    const parts = toDateTimeParts(value);
-
-    if (parts == null) {
-        return {
-            dateTime: '-',
-            zone: '',
-            hasValue: false,
-        };
-    }
-
-    return {
-        dateTime: `${parts.date} ${parts.time}`,
-        zone: parts.zone,
-        hasValue: true,
-    };
-};
-
 const fspDescriptionMap = computed((): Map<string, string> => {
     const map = new Map<string, string>();
     for (const opt of fetchedFspOptions.value) {
@@ -1272,19 +1205,6 @@ const getPartyDisplay = (record: Record<string, unknown>, prefix: 'payer' | 'pay
 };
 
 const hasVisibleValue = (value: string): boolean => value.trim().length > 0 && value !== '-';
-
-const getDateTimeDisplay = (record: Record<string, unknown>): {
-    startedAt: {dateTime: string; zone: string; hasValue: boolean};
-    completedAt: {dateTime: string; zone: string; hasValue: boolean};
-} => {
-    const startedValue = record.transactionStartAt ?? record.transactionStartedAt;
-    const completedValue = record.transactionCompletedAt;
-
-    return {
-        startedAt: toDisplayDateTime(startedValue),
-        completedAt: toDisplayDateTime(completedValue),
-    };
-};
 
 const getDurationDisplay = (record: Record<string, unknown>): string => {
     const startValue = record.transactionStartAt ?? record.transactionStartedAt;
@@ -2284,33 +2204,19 @@ const goToLastPage = (): void => {
                                                     <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                                         Started
                                                     </p>
-                                                    <div class="space-y-1">
-                                                        <p class="text-[11px] leading-4 text-slate-700">
-                                                            {{ getDateTimeDisplay(record).startedAt.dateTime }}
-                                                        </p>
-                                                        <span
-                                                            v-if="getDateTimeDisplay(record).startedAt.hasValue"
-                                                            class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                                        >
-                                                            {{ getDateTimeDisplay(record).startedAt.zone }}
-                                                        </span>
-                                                    </div>
+                                                    <AuditTimestamp
+                                                        :value="record.transactionStartAt ?? record.transactionStartedAt"
+                                                        :formatter="dateTimeFormatter"
+                                                    />
                                                 </div>
                                                 <div>
                                                     <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                                         Completed
                                                     </p>
-                                                    <div class="space-y-1">
-                                                        <p class="text-[11px] leading-4 text-slate-700">
-                                                            {{ getDateTimeDisplay(record).completedAt.dateTime }}
-                                                        </p>
-                                                        <span
-                                                            v-if="getDateTimeDisplay(record).completedAt.hasValue"
-                                                            class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                                        >
-                                                            {{ getDateTimeDisplay(record).completedAt.zone }}
-                                                        </span>
-                                                    </div>
+                                                    <AuditTimestamp
+                                                        :value="record.transactionCompletedAt"
+                                                        :formatter="dateTimeFormatter"
+                                                    />
                                                 </div>
                                             </div>
                                             <div v-else-if="column.key === 'details'" class="flex justify-center">
@@ -2541,33 +2447,21 @@ const goToLastPage = (): void => {
                                             <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                                 Started
                                             </p>
-                                            <div class="space-y-1">
-                                                <p class="text-sm text-slate-700">
-                                                    {{ getDateTimeDisplay(record).startedAt.dateTime }}
-                                                </p>
-                                                <span
-                                                    v-if="getDateTimeDisplay(record).startedAt.hasValue"
-                                                    class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                                >
-                                                    {{ getDateTimeDisplay(record).startedAt.zone }}
-                                                </span>
-                                            </div>
+                                            <AuditTimestamp
+                                                :value="record.transactionStartAt ?? record.transactionStartedAt"
+                                                :formatter="dateTimeFormatter"
+                                                text-class="text-sm"
+                                            />
                                         </div>
                                         <div>
                                             <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                                 Completed
                                             </p>
-                                            <div class="space-y-1">
-                                                <p class="text-sm text-slate-700">
-                                                    {{ getDateTimeDisplay(record).completedAt.dateTime }}
-                                                </p>
-                                                <span
-                                                    v-if="getDateTimeDisplay(record).completedAt.hasValue"
-                                                    class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                                >
-                                                    {{ getDateTimeDisplay(record).completedAt.zone }}
-                                                </span>
-                                            </div>
+                                            <AuditTimestamp
+                                                :value="record.transactionCompletedAt"
+                                                :formatter="dateTimeFormatter"
+                                                text-class="text-sm"
+                                            />
                                         </div>
                                     </section>
                                 </div>
@@ -2995,33 +2889,21 @@ const goToLastPage = (): void => {
                                     <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                         Started
                                     </p>
-                                    <div class="space-y-1">
-                                        <p class="text-[12px] leading-5 text-slate-700">
-                                            {{ getDateTimeDisplay(selectedTransaction.record).startedAt.dateTime }}
-                                        </p>
-                                        <span
-                                            v-if="getDateTimeDisplay(selectedTransaction.record).startedAt.hasValue"
-                                            class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                        >
-                                            {{ getDateTimeDisplay(selectedTransaction.record).startedAt.zone }}
-                                        </span>
-                                    </div>
+                                    <AuditTimestamp
+                                        :value="selectedTransaction.record.transactionStartAt ?? selectedTransaction.record.transactionStartedAt"
+                                        :formatter="dateTimeFormatter"
+                                        text-class="text-[12px] leading-5"
+                                    />
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                                         Completed
                                     </p>
-                                    <div class="space-y-1">
-                                        <p class="text-[12px] leading-5 text-slate-700">
-                                            {{ getDateTimeDisplay(selectedTransaction.record).completedAt.dateTime }}
-                                        </p>
-                                        <span
-                                            v-if="getDateTimeDisplay(selectedTransaction.record).completedAt.hasValue"
-                                            class="inline-flex rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700"
-                                        >
-                                            {{ getDateTimeDisplay(selectedTransaction.record).completedAt.zone }}
-                                        </span>
-                                    </div>
+                                    <AuditTimestamp
+                                        :value="selectedTransaction.record.transactionCompletedAt"
+                                        :formatter="dateTimeFormatter"
+                                        text-class="text-[12px] leading-5"
+                                    />
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">

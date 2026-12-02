@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext} from '@core/audit/activity';
 import {
     BadRequestException,
     Body,
@@ -30,6 +31,7 @@ import {
     UpdateRoleCommand,
     UserRepository,
 } from '@core/auth/domain';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {
     RoleCreateDto,
     RolePermissionsDto,
@@ -82,12 +84,16 @@ export class RolesAdminController {
     }
 
     @Post()
+    @AuditAction(ActivityAction.RoleCreate)
     @RequiresPermission(PermissionKey.ADMIN_ROLES_MANAGE)
-    async create(@Body() dto: RoleCreateDto): Promise<RoleResponseDto> {
+    async create(
+        @Body() dto: RoleCreateDto,
+        @AuditContext() audit?: ActivityAuditContext,
+    ): Promise<RoleResponseDto> {
 
         const output = await this.commandBus.execute<CreateRoleCommand, CreateRoleCommand.Output>(
             new CreateRoleCommand(
-                new CreateRoleCommand.Input(dto.code, dto.name, dto.scope, dto.description ?? null),
+                new CreateRoleCommand.Input(dto.code, dto.name, dto.scope, dto.description ?? null, audit),
             ),
         );
 
@@ -95,10 +101,12 @@ export class RolesAdminController {
     }
 
     @Patch(':id')
+    @AuditAction(ActivityAction.RoleUpdate)
     @RequiresPermission(PermissionKey.ADMIN_ROLES_MANAGE)
     async update(
         @Param('id') id: string,
         @Body() dto: RoleUpdateDto,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<RoleResponseDto> {
 
         if (dto.code !== undefined || dto.isSystem !== undefined) {
@@ -107,7 +115,7 @@ export class RolesAdminController {
 
         const output = await this.commandBus.execute<UpdateRoleCommand, UpdateRoleCommand.Output>(
             new UpdateRoleCommand(
-                new UpdateRoleCommand.Input(id, dto.name, dto.description),
+                new UpdateRoleCommand.Input(id, dto.name, dto.description, audit),
             ),
         );
 
@@ -115,12 +123,16 @@ export class RolesAdminController {
     }
 
     @Delete(':id')
+    @AuditAction(ActivityAction.RoleDelete)
     @HttpCode(HttpStatus.NO_CONTENT)
     @RequiresPermission(PermissionKey.ADMIN_ROLES_MANAGE)
-    async delete(@Param('id') id: string): Promise<void> {
+    async delete(
+        @Param('id') id: string,
+        @AuditContext() audit?: ActivityAuditContext,
+    ): Promise<void> {
 
         await this.commandBus.execute<DeleteRoleCommand, DeleteRoleCommand.Output>(
-            new DeleteRoleCommand(new DeleteRoleCommand.Input(id)),
+            new DeleteRoleCommand(new DeleteRoleCommand.Input(id, audit)),
         );
     }
 
@@ -139,10 +151,12 @@ export class RolesAdminController {
     }
 
     @Put(':id/permissions')
+    @AuditAction(ActivityAction.RolePermissionsUpdate)
     @RequiresPermission(PermissionKey.ADMIN_ROLES_MANAGE)
     async replacePermissions(
         @Param('id') id: string,
         @Body() dto: RolePermissionsDto,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<RolePermissionsResponseDto> {
 
         const output = await this.commandBus.execute<
@@ -150,7 +164,7 @@ export class RolesAdminController {
             ReplaceRolePermissionsCommand.Output
         >(
             new ReplaceRolePermissionsCommand(
-                new ReplaceRolePermissionsCommand.Input(id, dto.permissionKeys),
+                new ReplaceRolePermissionsCommand.Input(id, dto.permissionKeys, audit),
             ),
         );
 
