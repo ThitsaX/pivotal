@@ -11,7 +11,6 @@ const REDACTED_FIELDS: ReadonlySet<string> = new Set([
     'accesskey',
     'accesstoken',
     'apikey',
-    'authorization',
     'credential',
     'cvv',
     'cookie',
@@ -52,8 +51,8 @@ const REDACTED_HEADERS: ReadonlySet<string> = new Set([
 ]);
 
 export interface LoggableSendMoneyRequest {
-    from?: {idValue?: string};
-    to?: {idValue?: string};
+    from?: { idValue?: string };
+    to?: { idValue?: string };
 }
 
 interface LoggablePutSendMoneyRequest {
@@ -160,22 +159,6 @@ export const formatRequestBodyLog = (
     return `${normalizedMethod} ${normalizedPath} Request : ${stringifyForLog(body)}`;
 };
 
-const redactAuthorizationValue = (value: unknown): string => {
-    if (typeof value === 'string' && /^Bearer(?:[ \t]+|$)/i.test(value.trim())) {
-        return 'Bearer [redacted]';
-    }
-
-    return '[redacted]';
-};
-
-const redactAuthorization = (value: unknown): string | string[] => {
-    if (Array.isArray(value)) {
-        return value.map(redactAuthorizationValue);
-    }
-
-    return redactAuthorizationValue(value);
-};
-
 const sanitizeHeaders = (headers: unknown): Record<string, unknown> => {
     if (headers == null || typeof headers !== 'object' || Array.isArray(headers)) {
         return {};
@@ -186,7 +169,7 @@ const sanitizeHeaders = (headers: unknown): Record<string, unknown> => {
             const normalizedName = normalizeHeaderName(name);
 
             if (normalizedName === AUTHORIZATION_HEADER) {
-                return [name, redactAuthorization(value)];
+                return [name, value];
             }
 
             if (REDACTED_HEADERS.has(normalizedName)) {
@@ -211,6 +194,6 @@ export const formatRequestHeadersLog = (
             headers: sanitizeHeaders(headers),
         })}`;
     } catch {
-        return `Request headers: ${JSON.stringify({method, url, headers: '[unserializable headers]'})}`;
+        return `Request headers: ${JSON.stringify({ method, url, headers: '[unserializable headers]' })}`;
     }
 };
