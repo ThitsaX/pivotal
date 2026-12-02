@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext} from '@core/audit/activity';
 import {Body, Controller, Inject, Post} from '@nestjs/common';
 import {CommandBus} from '@nestjs/cqrs';
 import {ArrayNotEmpty, IsArray, IsEnum, IsNotEmpty, IsString} from 'class-validator';
 import {PermissionKey, RequiresPermission} from '@core/auth/domain';
 import {OnboardFspCommand} from '@core/participant/domain';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {Currency, FspiopCurrency} from '@shared/fspiop';
 
 export class OnboardFspRequest {
@@ -40,9 +42,11 @@ export class OnboardFspController {
     }
 
     @Post('onboard')
+    @AuditAction(ActivityAction.Onboard)
     @RequiresPermission(PermissionKey.PARTICIPANT_ONBOARD)
     async onboardFsp(
         @Body() request: OnboardFspRequest,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<OnboardFspCommand.Output> {
         return this.commandBus.execute(
             new OnboardFspCommand(
@@ -51,6 +55,7 @@ export class OnboardFspController {
                     request.currencies,
                     request.endpoint,
                     request.accessPublicKey,
+                    audit,
                 ),
             ),
         );

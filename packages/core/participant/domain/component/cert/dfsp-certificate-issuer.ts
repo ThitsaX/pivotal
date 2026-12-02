@@ -2,6 +2,9 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {createHash} from 'node:crypto';
 import {Injectable, Logger} from '@nestjs/common';
+import {EntityManager} from 'typeorm';
+import {isConfirmedRemoteRejection} from '@core/audit/activity';
+import {DbTarget} from '@shared/typeorm';
 import * as forge from 'node-forge';
 import {VaultClient} from '@shared/vault';
 import {ParticipantCert} from '../../model';
@@ -60,11 +63,11 @@ export class DfspCertificateIssuer {
     ) {
     }
 
-    async issue(request: DfspCertificateIssuer.Request): Promise<ParticipantCert> {
+    async issue(request: DfspCertificateIssuer.Request, observer?: DfspCertificateIssuer.Observer): Promise<ParticipantCert> {
 
         const csr = DfspCertificateIssuer.assertUsableCsr(request.csrPem);
 
-        const signed = await this.sign(request);
+        const signed = await this.sign(request, observer);
 
         // Checked against what came back, not assumed from what was asked for. Usage on this path
         // depends on parameters Vault could ignore and extensions it copies from the request, and
@@ -77,8 +80,6 @@ export class DfspCertificateIssuer {
         // Supersede rather than replace. The previous certificate stays acceptable until it expires
         // on its own, so a DFSP installs the new one on its own schedule instead of coordinating a
         // cutover with the hub operator.
-        await this.retireExisting(request.fspId);
-
         const certificate = new ParticipantCert();
 
         certificate.fspId = request.fspId;
@@ -94,7 +95,11 @@ export class DfspCertificateIssuer {
         certificate.revokedAt = null;
         certificate.note = request.note ?? null;
 
-        const saved = await this.certificates.save(certificate);
+        const {saved, retired} = await this.certificates.withEnrollmentLock(request.fspId, async (manager) => {
+            const retired = await this.retireExisting(request.fspId, manager);
+            return {retired, saved: await this.certificates.save(certificate, manager)};
+        });
+        observer?.retired(retired);
 
         this.logger.log(
             `Issued a DFSP client certificate for '${request.fspId}' `
@@ -106,32 +111,36 @@ export class DfspCertificateIssuer {
 
     private async sign(
         request: DfspCertificateIssuer.Request,
+        observer?: DfspCertificateIssuer.Observer,
     ): Promise<VaultClient.SignedCertificate> {
 
         try {
-            return await this.vault.signCertificateVerbatim({
+            const signed = await this.vault.signCertificateVerbatim({
                 mount: this.settings.mount,
                 role: this.settings.role,
                 csrPem: request.csrPem,
                 keyUsage: DfspCertificateIssuer.KEY_USAGE,
                 extKeyUsage: DfspCertificateIssuer.EXT_KEY_USAGE,
                 ttl: this.settings.ttl,
+            }, (status) => {
+                if (!isConfirmedRemoteRejection(status)) {
+                    observer?.remoteEffectPossible();
+                }
             });
-        } catch (error: unknown) {
-            // The cause belongs in the log, not in the response: it carries Vault paths and role
-            // names, and the operator reading the screen cannot act on them anyway.
-            const message = error instanceof Error ? error.message : String(error);
-
-            this.logger.error(`Vault could not sign the request for '${request.fspId}': ${message}`);
-
+            observer?.remoteEffectPossible();
+            return signed;
+        } catch {
+            observer?.signingFailed();
+            this.logger.error('Vault could not confirm certificate signing.');
             throw new Error(participantError(ParticipantErrorCode.CERT_ISSUANCE_FAILED).message);
         }
     }
 
     /** Moves every certificate the tenant can still present to `retiring`. */
-    private async retireExisting(fspId: string): Promise<void> {
+    private async retireExisting(fspId: string, manager: EntityManager): Promise<string[]> {
 
-        const usable = await this.certificates.findUsableByFspId(fspId);
+        const usable = await this.certificates.findUsableByFspId(fspId, DbTarget.Write, manager);
+        const retired = [];
 
         for (const existing of usable) {
             if (existing.status === ParticipantCertStatusCode.RETIRING) {
@@ -139,8 +148,10 @@ export class DfspCertificateIssuer {
             }
 
             existing.status = ParticipantCertStatusCode.RETIRING;
-            await this.certificates.save(existing);
+            await this.certificates.save(existing, manager);
+            retired.push(existing.id);
         }
+        return retired;
     }
 
     /**
@@ -276,6 +287,12 @@ export class DfspCertificateIssuer {
 }
 
 export namespace DfspCertificateIssuer {
+
+    export interface Observer {
+        remoteEffectPossible(): void;
+        signingFailed(): void;
+        retired(ids: string[]): void;
+    }
 
     export interface Request {
         fspId: string;

@@ -2,6 +2,7 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {BadRequestException, Inject} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {ReportType} from '../../model';
 import {ReportDownloadRepository, TransactionRepository} from '../../repository';
 import {REPORT_DOWNLOAD_SETTINGS, ReportDownloadSettings, TransactionReportParams} from '../../reporting';
@@ -20,6 +21,7 @@ export class CreateTransactionReportHandler
         private readonly transactionRepository: TransactionRepository,
         @Inject(REPORT_DOWNLOAD_SETTINGS)
         private readonly settings: ReportDownloadSettings,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
@@ -52,19 +54,24 @@ export class CreateTransactionReportHandler
             });
         }
 
-        const request = await this.repository.createPending({
-            reportType:        ReportType.TransactionDetail,
-            fileType,
-            params,
-            requestedByUserId: command.input.requestedByUserId,
-            requestedByFspId:  command.input.accessScope?.fspId,
-        });
+        const audit = command.input.audit ?? new ActivityAuditContext(ActivityAction.ReportRequest);
+        return this.auditWriter.transaction(audit, async (manager) => {
+            const request = await this.repository.createPending({
+                reportType:        ReportType.TransactionDetail,
+                fileType,
+                params,
+                requestedByUserId: command.input.requestedByUserId,
+                requestedByFspId:  command.input.accessScope?.fspId,
+            }, manager);
 
-        return new CreateTransactionReportCommand.Output(
-            request.id,
-            request.status,
-            request.paramsSignature,
-        );
+            audit.target(request.id, request.requestedByFspId);
+            await this.auditWriter.insert(audit, {
+                outcome: 'SUCCESS',
+                changes: {before: null, after: {status: request.status, fileType: request.fileType}},
+            }, manager);
+
+            return new CreateTransactionReportCommand.Output(request.id, request.status, request.paramsSignature);
+        });
     }
 
     private static maxDownloadRows(fileType: string, settings: ReportDownloadSettings): number {

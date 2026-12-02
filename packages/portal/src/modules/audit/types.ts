@@ -10,6 +10,7 @@ export type ViewKey =
     | 'participant-register-endpoint'
     | 'participant-certificates'
     | 'transactions'
+    | 'activity-audit'
     | 'admin-users'
     | 'admin-roles'
     | 'admin-permissions';

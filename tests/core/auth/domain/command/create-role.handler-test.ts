@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException, ConflictException} from '@nestjs/common';
@@ -32,7 +33,7 @@ function makeHandler(state: State): CreateRoleHandler {
         },
     } as unknown as RoleRepository;
 
-    return new CreateRoleHandler(repo);
+    return new CreateRoleHandler(repo, auditWriterStub);
 }
 
 describe('CreateRoleHandler', () => {

@@ -135,15 +135,15 @@ describe('RbacSeeder', () => {
         state = freshState();
     });
 
-    it('cold-boot seeds 3 roles / 19 permissions / 26 role_permissions / 12 menus / 13 menu_permissions', async () => {
+    it('cold-boot seeds IAM roles, permissions, grants and menus', async () => {
 
         const result = await makeSeeder(state).seed();
 
         assert.equal(result.roles.inserted, 3);
-        assert.equal(result.permissions.inserted, 19);
-        assert.equal(result.rolePermissions.inserted, 26);
-        assert.equal(result.menus.inserted, 12);
-        assert.equal(result.menuPermissions.inserted, 13);
+        assert.equal(result.permissions.inserted, 20);
+        assert.equal(result.rolePermissions.inserted, 28);
+        assert.equal(result.menus.inserted, 13);
+        assert.equal(result.menuPermissions.inserted, 14);
 
         for (const step of Object.values(result)) {
             assert.equal(step.skipped, false);
@@ -205,9 +205,18 @@ describe('RbacSeeder', () => {
         const dfspAdminGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspAdminRoleId);
         const dfspGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspRoleId);
 
-        assert.equal(adminGrants.length, 19);
-        assert.equal(dfspAdminGrants.length, 4);
+        assert.equal(adminGrants.length, 20);
+        assert.equal(dfspAdminGrants.length, 5);
         assert.equal(dfspGrants.length, 3);
+
+        const permission = state.permissions.get('audit.activity.view')!;
+        assert.equal(permission.scope, 'BOTH');
+        assert.ok(adminGrants.some((grant) => grant.permissionId === permission.id));
+        assert.ok(dfspAdminGrants.some((grant) => grant.permissionId === permission.id));
+        assert.ok(dfspGrants.every((grant) => grant.permissionId !== permission.id));
+        const menu = state.menus.get('activity-audit')!;
+        assert.equal(menu.route, '/views/activity-audit');
+        assert.ok(state.menuPermissions.some((link) => link.menuId === menu.id && link.permissionId === permission.id));
     });
 
     it('seeds the admin permission keys', async () => {
