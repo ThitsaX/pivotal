@@ -60,6 +60,8 @@ Patch audit fields are stored on the transaction as `patch_requested_at`, `patch
 - `WEB_INBOUND_PORT`: HTTP listen port.
 - `DB_WRITE_*`, `DB_READ_*`: Pivotal MySQL connections.
 - `NATS_URL`: connector and response stream connection.
+- `NATS_MAX_RECONNECT_ATTEMPTS`: NATS reconnect cap (`-1` = unlimited, default). Set e.g. `30` or `40` to stop after that many tries.
+- `NATS_RECONNECT_TIME_WAIT_MS`: delay between reconnect attempts (default `2000`).
 - `PIVOTAL_FSPIOP_RESPONSE_STREAM_NAME`: must match `web-outbound`.
 - `FSPIOP_SWITCH_ID`: expected Hub FSP ID.
 - `FSPIOP_USE_JWS`: enables inbound JWS verification.

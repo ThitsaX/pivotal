@@ -3,6 +3,16 @@
 import {OnModuleDestroy, OnModuleInit} from '@nestjs/common';
 import {connect, JSONCodec, NatsConnection} from 'nats';
 
+/**
+ * Shared NATS connection for Pivotal services.
+ *
+ * Reconnect behaviour is controlled by env (so deploy can tune without a code change):
+ * - `NATS_MAX_RECONNECT_ATTEMPTS` — default `-1` (unlimited). Set e.g. `30` or `40` to cap.
+ * - `NATS_RECONNECT_TIME_WAIT_MS` — delay between attempts; default `2000`.
+ *
+ * `waitOnFirstConnect` is always on: a missing NATS at process start retries instead of
+ * failing the Nest bootstrap.
+ */
 export class NatsClientService implements OnModuleInit, OnModuleDestroy {
 
     readonly codec = JSONCodec();
@@ -21,7 +31,16 @@ export class NatsClientService implements OnModuleInit, OnModuleDestroy {
             return;
         }
 
-        this.connection = await connect({servers: this.natsUrl});
+        this.connection = await connect({
+            servers: this.natsUrl,
+            waitOnFirstConnect: true,
+            maxReconnectAttempts: parseMaxReconnectAttempts(
+                process.env['NATS_MAX_RECONNECT_ATTEMPTS'],
+            ),
+            reconnectTimeWait: parseReconnectTimeWaitMs(
+                process.env['NATS_RECONNECT_TIME_WAIT_MS'],
+            ),
+        });
     }
 
     async onModuleDestroy(): Promise<void> {
@@ -42,4 +61,30 @@ export class NatsClientService implements OnModuleInit, OnModuleDestroy {
         }
         return this.connection;
     }
+}
+
+/** `-1` means unlimited; unset/invalid values fall back to unlimited. */
+export function parseMaxReconnectAttempts(raw: string | undefined): number {
+    const trimmed = raw?.trim();
+    if (trimmed == null || trimmed.length === 0) {
+        return -1;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < -1) {
+        return -1;
+    }
+    return parsed;
+}
+
+/** Delay between reconnect attempts in ms; unset/invalid falls back to nats.js default. */
+export function parseReconnectTimeWaitMs(raw: string | undefined): number {
+    const trimmed = raw?.trim();
+    if (trimmed == null || trimmed.length === 0) {
+        return 2000;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+        return 2000;
+    }
+    return parsed;
 }
