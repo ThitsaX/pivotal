@@ -439,6 +439,8 @@ paths:
           The `GET /dfsp-list-with-prefixes` endpoint retrieves a complete list of
           registered Digital Financial Service Providers (DFSPs) on the Hub,
           including their associated dialing prefixes. 
+      parameters:
+      - $ref: '#/components/parameters/dfspListFspiopSource'
       responses:
         "200": 
           $ref: '#/components/responses/getDfspPrefixSuccess'
@@ -459,6 +461,7 @@ paths:
         schema:
           type: string
           example: "PERSON_TO_PERSON"
+      - $ref: '#/components/parameters/dfspListFspiopSource'
       responses:
         "200": 
           $ref: '#/components/responses/getDfspPrefixSuccess'
@@ -471,6 +474,8 @@ paths:
           The `GET /dfsps-with-prefixes-and-count` endpoint retrieves a complete list of
           registered Digital Financial Service Providers (DFSPs), including their associated
           dialing prefixes, wrapped with the total number of returned DFSPs.
+      parameters:
+      - $ref: '#/components/parameters/dfspListFspiopSource'
       responses:
         "200":
           $ref: '#/components/responses/getDfspPrefixWithCountSuccess'
@@ -491,6 +496,7 @@ paths:
         schema:
           type: string
           example: "PERSON_TO_PERSON"
+      - $ref: '#/components/parameters/dfspListFspiopSource'
       responses:
         "200":
           $ref: '#/components/responses/getDfspPrefixWithCountSuccess'
@@ -1484,6 +1490,23 @@ Allowed values:
             localeMessage: "Please try again later. If you still cannot make the payment, please contact your service provider."
             detailedDescription: must NOT have fewer than 1 characters
   parameters:
+    dfspListFspiopSource:
+      name: fspiop-source
+      in: header
+      description: |
+        Optional. The calling DFSP's identifier.
+
+        Most DFSPs do not send this header and receive the default DFSP list. A DFSP that the
+        scheme has placed in a separate participant group (for example, DFSPs in Friendly User
+        Testing) sends its own DFSP ID here to receive the list for its group.
+
+        A missing header, or a DFSP ID that is not assigned to any group, returns the default
+        list. The value is matched exactly, including case. This header controls only which
+        DFSPs are listed; it does not affect transfers.
+      required: false
+      schema:
+        type: string
+        example: "dfsp1"
     AuthorizationHeader:
       name: Authorization
       in: header

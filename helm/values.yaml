@@ -345,6 +345,12 @@ webOutbound:
     # VAULT_ROLE: web-outbound
     # VAULT_KV_MOUNT: secret
     # VAULT_JWS_KEY_PATH_PREFIX: pivotal/jwskey
+    #
+    # DFSP list visibility by participant group. Leave unset to return the full list to every
+    # caller. See docs/operations/dfsp-list-visibility.md.
+    # PARTICIPANT_GROUPS: "fut:dfspA,dfspB"          # group:member,member;group:member...
+    # PARTICIPANT_GROUP_DEFAULT: "live"              # required with PARTICIPANT_GROUPS
+    # PARTICIPANT_GROUP_VISIBILITY: "fut:fut,live"   # optional; a group without a rule sees only itself
   # volumeMounts:
   #   - {name: hub-client-tls, mountPath: /etc/pivotal/hub-client-tls, readOnly: true}
   #   - {name: hub-ca, mountPath: /etc/pivotal/hub-ca, readOnly: true}
