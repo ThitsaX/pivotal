@@ -237,3 +237,36 @@ describe('WebOutboundSettings key provider', () => {
             'pkcs11');
     });
 });
+
+describe('WebOutboundSettings test accept-quote delay', () => {
+    it('is off when unset', () => {
+        assert.equal(settings().testAcceptQuoteDelay().enabled, false);
+    });
+
+    it('reads the delay and the participant list', () => {
+        const delay = settings({
+            TEST_ACCEPT_QUOTE_DELAY_MS: '30000',
+            TEST_ACCEPT_QUOTE_DELAY_PARTICIPANTS: 'dfsp1, DFSP2',
+        }).testAcceptQuoteDelay();
+
+        assert.equal(delay.enabled, true);
+        assert.equal(delay.delayMs, 30000);
+        assert.deepEqual(delay.participantList, ['dfsp1', 'dfsp2']);
+    });
+
+    it('stays off with a delay but no participants', () => {
+        assert.equal(settings({TEST_ACCEPT_QUOTE_DELAY_MS: '30000'}).testAcceptQuoteDelay().enabled, false);
+    });
+
+    it('fails startup on a malformed delay instead of reading it as off', () => {
+        assert.throws(
+            () => settings({TEST_ACCEPT_QUOTE_DELAY_MS: '30s'}).testAcceptQuoteDelay(),
+            /Invalid environment variable TEST_ACCEPT_QUOTE_DELAY_MS/);
+    });
+
+    it('fails startup on a delay above the cap', () => {
+        assert.throws(
+            () => settings({TEST_ACCEPT_QUOTE_DELAY_MS: '300000'}).testAcceptQuoteDelay(),
+            /Invalid environment variable TEST_ACCEPT_QUOTE_DELAY_MS: must not exceed 120000 ms/);
+    });
+});

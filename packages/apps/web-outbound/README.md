@@ -64,6 +64,7 @@ from the MySQL `transactions` table, not the TTL-bound Redis transfer cache.
 - `SUSPICIOUS_TRANSACTION_MONITORING_DURATION_MINUTES`: Redis counter window (TTL) in minutes; `0` disables; defaults to `3`.
 - `SUSPICIOUS_TRANSACTION_THRESHOLD`: matching attempts allowed in the window before rejection; `0` disables; defaults to `10`.
 - `SUSPICIOUS_TRANSACTION_MATCHING_FIELDS`: comma-separated allowlisted fields for the Redis pattern key (`payerFspId`, `payerIdValue`, `payeeFspId`, `payeeIdValue`, `amount`, optional `currency`).
+- `TEST_ACCEPT_QUOTE_DELAY_MS`, `TEST_ACCEPT_QUOTE_DELAY_PARTICIPANTS`: **test environments only.** Holds back the acceptQuote response by the given milliseconds (max `120000`) for the comma-separated payer DFSP IDs, after the transfer has finished, so a DFSP can test its timeout and GetStatus handling. Off unless both are set; an empty list delays no one; defaults to `0` and empty. A warning is logged at startup while it is on.
 
 ## Debug Checklist
 
