@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
-import { DynamicModule, MiddlewareConsumer, Module, NestModule, Provider, RequestMethod } from '@nestjs/common';
+import { DynamicModule, Logger, MiddlewareConsumer, Module, NestModule, Provider, RequestMethod } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GovernmentPayerDisplayNameStore, OutboundDomainModule, RedisClient } from '@core/outbound/domain';
 import {
@@ -9,7 +9,7 @@ import {
     ParticipantDomainModule,
     ParticipantJwsPrivateKeyStore,
 } from '@core/participant/domain';
-import { AccessGuard, DfspCertificateGuard, JwtPolicy, ParticipantGovernmentPayerDisplayNameStore, ParticipantGroupVisibility, RequestLogMiddleware } from './component';
+import { AcceptQuoteTestDelay, AccessGuard, DfspCertificateGuard, JwtPolicy, ParticipantGovernmentPayerDisplayNameStore, ParticipantGroupVisibility, RequestLogMiddleware } from './component';
 import { CentralRegistryController, CurrentFxRateController, DfspListController, SendMoneyController, TransferStatusController } from './controllers';
 import { WebOutboundSettings } from './required.settings';
 import { AccessKeyStore, PrivateKeyStore } from '@shared/security';
@@ -115,6 +115,24 @@ export class WebOutboundModule implements NestModule {
                 },
                 inject: [ParticipantCertRepository, REQUIRED_SETTINGS, Reflector],
             },
+            {
+                provide: AcceptQuoteTestDelay,
+                useFactory: (settings: WebOutboundModule.RequiredSettings): AcceptQuoteTestDelay => {
+                    const delay = settings.testAcceptQuoteDelay();
+
+                    // Loud on purpose: this slows real responses and must never go unnoticed
+                    // outside a test environment.
+                    if (delay.enabled) {
+                        new Logger(WebOutboundModule.name).warn(
+                            `TEST accept-quote response delay is ON: ${delay.delayMs} ms for payer DFSPs `
+                            + `[${delay.participantList.join(', ')}]. Never enable this in production.`,
+                        );
+                    }
+
+                    return delay;
+                },
+                inject: [REQUIRED_SETTINGS],
+            },
             RequestLogMiddleware,
         ];
     }
@@ -149,6 +167,9 @@ export namespace WebOutboundModule {
 
         /** Whether a caller may reach the DFSP-facing leg without a client certificate. */
         dfspFacingMutualTlsMandatory(): boolean;
+
+        /** Test-only delay on the accept-quote response for listed payer DFSPs. */
+        testAcceptQuoteDelay(): AcceptQuoteTestDelay;
     }
 
     export type AsyncOptions = {
