@@ -14,6 +14,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AmountTypeConstraint } from '../../../../packages/shared/fspiop';
 import { useContainer } from 'class-validator';
 import { HasPayeeFspIdConstraint } from '../../../../packages/core/outbound/domain/component/has-payee-fsp-id.constraint';
+import { AcceptQuoteTestDelay } from '../../../../packages/apps/web-outbound/component/accept-quote-test-delay';
 
 
 async function validateRequest(body: Record<string, unknown>): Promise<{
@@ -846,5 +847,52 @@ describe('SendMoneyController', () => {
         assert.deepEqual(observed[0], {idValue: '2769100001', transferId: undefined});
         assert.equal(observed[1]?.idValue, undefined);
         assert.match(observed[1]?.transferId ?? '', /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+    });
+});
+
+describe('SendMoneyController test accept-quote delay', () => {
+    function controllerWith(
+        payerFsp: string,
+        participants: string[],
+    ): {controller: SendMoneyController; slept: number[]; order: string[]} {
+        const slept: number[] = [];
+        const order: string[] = [];
+        const bus = {
+            async execute(): Promise<unknown> {
+                order.push('handler');
+                return {response: {transferId: 'transfer-1', from: {fspId: payerFsp}}};
+            },
+        };
+        const delay = new AcceptQuoteTestDelay(30000, participants, async (ms) => {
+            order.push('sleep');
+            slept.push(ms);
+        });
+
+        return {controller: new SendMoneyController(bus as never, delay), slept, order};
+    }
+
+    it('holds the accept-quote response for a listed payer, after the transfer has run', async () => {
+        const {controller, slept, order} = controllerWith('dfsp1', ['dfsp1']);
+
+        await controller.put('dfsp1', 'transfer-1', {acceptQuote: true} as never);
+
+        assert.deepEqual(slept, [30000]);
+        assert.deepEqual(order, ['handler', 'sleep']);
+    });
+
+    it('does not hold the response for a payer that is not listed', async () => {
+        const {controller, slept} = controllerWith('dfsp2', ['dfsp1']);
+
+        await controller.put('dfsp2', 'transfer-1', {acceptQuote: true} as never);
+
+        assert.deepEqual(slept, []);
+    });
+
+    it('never holds the accept-party response', async () => {
+        const {controller, slept} = controllerWith('dfsp1', ['dfsp1']);
+
+        await controller.put('dfsp1', 'transfer-1', {acceptParty: true, amount: '10'} as never);
+
+        assert.deepEqual(slept, []);
     });
 });
