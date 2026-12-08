@@ -93,10 +93,10 @@ describe('DfspListController', () => {
             'fut:wallet4;cug:mfdp', 'live', 'live:live;fut:live,cug,fut;cug:live,cug');
         const { controller } = makeController(list, visibility);
         assert.deepEqual(await controller.getDfspList(), [list[0]]);
-        assert.deepEqual(await controller.getDfspList('fut'), list);
-        assert.deepEqual(await controller.getDfspListByUsecase('PERSON_TO_PERSON', 'cug'), [list[0], list[2]]);
+        assert.deepEqual(await controller.getDfspList('wallet4'), list);
+        assert.deepEqual(await controller.getDfspListByUsecase('PERSON_TO_PERSON', 'mfdp'), [list[0], list[2]]);
         assert.deepEqual(await controller.getDfspListWithCount(), {totalNumberOfDfsp: 1, dfspList: [list[0]]});
-        assert.deepEqual(await controller.getDfspListWithCountByUsecase('PERSON_TO_PERSON', 'cug'), {
+        assert.deepEqual(await controller.getDfspListWithCountByUsecase('PERSON_TO_PERSON', 'mfdp'), {
             totalNumberOfDfsp: 2, dfspList: [list[0], list[2]],
         });
         assert.deepEqual(list, [{fspId: 'wallet1'}, {fspId: 'wallet4'}, {fspId: 'mfdp'}]);

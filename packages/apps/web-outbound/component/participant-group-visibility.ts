@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import { Dfsp } from '@core/outbound/domain';
-import { FspiopErrors, FspiopException } from '@shared/fspiop';
 
 export class ParticipantGroupVisibility {
     private constructor(
@@ -12,10 +11,8 @@ export class ParticipantGroupVisibility {
 
     static fromConfig(groups?: string, defaultGroup?: string, visibility?: string): ParticipantGroupVisibility {
         const values = [groups, defaultGroup, visibility].map(value => value?.trim() || undefined);
-        if (values.every(value => value === undefined)) return new ParticipantGroupVisibility();
-        if (values.some(value => value === undefined)) {
-            throw new Error('PARTICIPANT_GROUPS, PARTICIPANT_GROUP_DEFAULT and PARTICIPANT_GROUP_VISIBILITY must all be set together.');
-        }
+        if (values[0] === undefined) return new ParticipantGroupVisibility();
+        if (values[1] === undefined) throw new Error('PARTICIPANT_GROUP_DEFAULT is required when PARTICIPANT_GROUPS is set.');
 
         const defaultName = values[1]!;
         if (!/^[a-zA-Z0-9_-]+$/.test(defaultName)) throw new Error('Invalid PARTICIPANT_GROUP_DEFAULT.');
@@ -29,25 +26,23 @@ export class ParticipantGroupVisibility {
                 participants.set(member, group);
             }
         }
+
         const rules = new Map<string, Set<string>>();
-        for (const [group, visibleGroups] of ParticipantGroupVisibility.parseEntries(values[2]!, 'PARTICIPANT_GROUP_VISIBILITY')) {
+        const parsedVisibility = values[2] ? ParticipantGroupVisibility.parseEntries(values[2], 'PARTICIPANT_GROUP_VISIBILITY') : [];
+        for (const [group, visibleGroups] of parsedVisibility) {
             if (!knownGroups.has(group) || rules.has(group)) throw new Error(`Unknown or duplicate visibility group: ${group}`);
             for (const visible of visibleGroups) {
                 if (!knownGroups.has(visible)) throw new Error(`Unknown visible participant group: ${visible}`);
             }
             rules.set(group, new Set(visibleGroups));
         }
-        for (const group of knownGroups) {
-            if (!rules.has(group)) throw new Error(`Missing visibility rule for group: ${group}`);
-        }
         return new ParticipantGroupVisibility(defaultName, participants, rules);
     }
 
-    filter(list: Dfsp[], requestedGroup?: string): Dfsp[] {
+    filter(list: Dfsp[], source?: string): Dfsp[] {
         if (this.defaultGroup === undefined) return list;
-        const group = requestedGroup?.trim() || this.defaultGroup;
-        const visible = this.visibility.get(group);
-        if (!visible) throw new FspiopException(FspiopErrors.MALFORMED_SYNTAX, `Unknown participant group: ${group}`);
+        const group = this.participantGroups.get(source?.trim() ?? '') ?? this.defaultGroup;
+        const visible = this.visibility.get(group) ?? new Set([group]);
         return list.filter(dfsp => visible.has((dfsp.fspId && this.participantGroups.get(dfsp.fspId)) || this.defaultGroup!));
     }
 

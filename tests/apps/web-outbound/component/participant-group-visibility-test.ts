@@ -12,16 +12,32 @@ describe('ParticipantGroupVisibility', () => {
         const policy = ParticipantGroupVisibility.fromConfig(
             'fut:test1; cug:test2', 'live', 'live:live; fut:live,cug,fut; cug:live,cug');
         assert.deepEqual(policy.filter(list), [list[0]]);
-        assert.deepEqual(policy.filter(list, 'fut'), list);
-        assert.deepEqual(policy.filter(list, 'cug'), [list[0], list[2]]);
+        assert.deepEqual(policy.filter(list, 'test1'), list);
+        assert.deepEqual(policy.filter(list, 'test2'), [list[0], list[2]]);
+        assert.deepEqual(policy.filter(list, 'live1'), [list[0]]);
+        assert.deepEqual(policy.filter(list, 'unknown'), [list[0]]);
         assert.equal(list.length, 3);
-        assert.throws(() => policy.filter(list, 'unknown'), /Unknown participant group/);
+    });
+    it('defaults groups without visibility rules to seeing only their own group', () => {
+        const policy = ParticipantGroupVisibility.fromConfig('fut:test1;cug:test2', 'live', 'fut:fut,live');
+        assert.deepEqual(policy.filter(list), [list[0]]);
+        assert.deepEqual(policy.filter(list, 'test1'), [list[0], list[1]]);
+        assert.deepEqual(policy.filter(list, 'test2'), [list[2]]);
+        const noRules = ParticipantGroupVisibility.fromConfig('fut:test1;cug:test2', 'live');
+        assert.deepEqual(noRules.filter(list, 'test1'), [list[1]]);
+    });
+    it('does not filter if groups are absent even when other settings exist', () => {
+        assert.equal(ParticipantGroupVisibility.fromConfig(undefined, 'live', 'fut:live').filter(list), list);
+    });
+    it('treats a removed participant as a member of the default group', () => {
+        const policy = ParticipantGroupVisibility.fromConfig('fut:test1', 'live', 'fut:live,fut');
+        assert.deepEqual(policy.filter(list), [list[0], list[2]]);
+        assert.deepEqual(policy.filter(list, 'test1'), list);
     });
     it('rejects incomplete or inconsistent configuration at startup', () => {
-        assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:test1'), /must all be set/);
+        assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:test1'), /PARTICIPANT_GROUP_DEFAULT is required/);
         assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:test1;cug:test1', 'live', 'live:live;fut:fut;cug:cug'), /multiple groups/);
         assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:test1', 'live', 'live:live;fut:missing'), /Unknown visible/);
-        assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:test1', 'live', 'live:live'), /Missing visibility/);
         assert.throws(() => ParticipantGroupVisibility.fromConfig('fut:', 'live', 'live:live;fut:fut'), /Invalid/);
     });
 });

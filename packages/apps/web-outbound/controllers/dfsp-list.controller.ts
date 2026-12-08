@@ -20,41 +20,41 @@ export class DfspListController {
     @Get('dfsps-with-prefixes-and-count/:usecase')
     async getDfspListWithCountByUsecase(
         @Param('usecase') usecase: string,
-        @Headers('x-participant-group') group?: string,
+        @Headers('fspiop-source') source?: string,
     ): Promise<DfspListWithCountResponse> {
         const dfspList = await this.queryBus.execute(
             new GetDfspListByUsecaseQuery(usecase),
         );
 
-        return DfspListController.withCount(this.visibility.filter(dfspList, group));
+        return DfspListController.withCount(this.visibility.filter(dfspList, source));
     }
 
     @Get('dfsps-with-prefixes-and-count')
-    async getDfspListWithCount(@Headers('x-participant-group') group?: string): Promise<DfspListWithCountResponse> {
+    async getDfspListWithCount(@Headers('fspiop-source') source?: string): Promise<DfspListWithCountResponse> {
         const dfspList = await this.queryBus.execute(
             new GetDfspListQuery(),
         );
 
-        return DfspListController.withCount(this.visibility.filter(dfspList, group));
+        return DfspListController.withCount(this.visibility.filter(dfspList, source));
     }
 
     @Get('dfsp-list-with-prefixes-by-usecase/:usecase')
     async getDfspListByUsecase(
         @Param('usecase') usecase: string,
-        @Headers('x-participant-group') group?: string,
+        @Headers('fspiop-source') source?: string,
     ): Promise<GetDfspListByUsecaseQuery.Output> {
         const list = await this.queryBus.execute(
             new GetDfspListByUsecaseQuery(usecase),
         );
-        return this.visibility.filter(list, group);
+        return this.visibility.filter(list, source);
     }
 
     @Get('dfsp-list-with-prefixes')
-    async getDfspList(@Headers('x-participant-group') group?: string): Promise<GetDfspListQuery.Output> {
+    async getDfspList(@Headers('fspiop-source') source?: string): Promise<GetDfspListQuery.Output> {
         const list = await this.queryBus.execute(
             new GetDfspListQuery(),
         );
-        return this.visibility.filter(list, group);
+        return this.visibility.filter(list, source);
     }
 
     private static withCount(dfspList: Dfsp[]): DfspListWithCountResponse {
