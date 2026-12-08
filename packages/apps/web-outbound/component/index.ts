@@ -9,3 +9,4 @@ export * from './request-log';
 export * from './request-log.middleware';
 export * from './signed-transfer-status.decorator';
 export * from './participant-government-payer-display-name-store';
+export * from './participant-group-visibility';

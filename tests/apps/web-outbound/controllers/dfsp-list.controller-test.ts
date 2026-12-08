@@ -5,6 +5,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { RequestMethod } from '@nestjs/common';
 import { DfspListController } from '../../../../packages/apps/web-outbound/controllers/dfsp-list.controller';
 import { Dfsp, GetDfspListByUsecaseQuery, GetDfspListQuery } from '../../../../packages/core/outbound/domain';
+import { ParticipantGroupVisibility } from '../../../../packages/apps/web-outbound/component/participant-group-visibility';
 
 const dfspList: Dfsp[] = [
     {
@@ -22,7 +23,7 @@ const dfspList: Dfsp[] = [
     },
 ];
 
-function makeController(result: Dfsp[] = dfspList): {
+function makeController(result: Dfsp[] = dfspList, visibility = ParticipantGroupVisibility.fromConfig()): {
     controller: DfspListController;
     executedQueries: unknown[];
 } {
@@ -33,7 +34,7 @@ function makeController(result: Dfsp[] = dfspList): {
             executedQueries.push(query);
             return result;
         },
-    } as never);
+    } as never, visibility);
 
     return { controller, executedQueries };
 }
@@ -84,5 +85,20 @@ describe('DfspListController', () => {
         assert.equal(executedQueries.length, 1);
         assert.ok(executedQueries[0] instanceof GetDfspListByUsecaseQuery);
         assert.equal((executedQueries[0] as GetDfspListByUsecaseQuery).usecase, 'PERSON_TO_PERSON');
+    });
+
+    it('filters all routes after fetching and counts only visible records', async () => {
+        const list = ['wallet1', 'wallet4', 'mfdp'].map(fspId => ({fspId}));
+        const visibility = ParticipantGroupVisibility.fromConfig(
+            'fut:wallet4;cug:mfdp', 'live', 'live:live;fut:live,cug,fut;cug:live,cug');
+        const { controller } = makeController(list, visibility);
+        assert.deepEqual(await controller.getDfspList(), [list[0]]);
+        assert.deepEqual(await controller.getDfspList('fut'), list);
+        assert.deepEqual(await controller.getDfspListByUsecase('PERSON_TO_PERSON', 'cug'), [list[0], list[2]]);
+        assert.deepEqual(await controller.getDfspListWithCount(), {totalNumberOfDfsp: 1, dfspList: [list[0]]});
+        assert.deepEqual(await controller.getDfspListWithCountByUsecase('PERSON_TO_PERSON', 'cug'), {
+            totalNumberOfDfsp: 2, dfspList: [list[0], list[2]],
+        });
+        assert.deepEqual(list, [{fspId: 'wallet1'}, {fspId: 'wallet4'}, {fspId: 'mfdp'}]);
     });
 });

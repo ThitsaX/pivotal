@@ -9,13 +9,21 @@ import { KeyProvider, VaultAuthMethod, VaultSettings } from '@shared/vault';
 import { Pkcs11Settings } from '@shared/pkcs11';
 import { FspiopAccessTokenProvider, FspiopAxiosParams, FspiopSettings } from '@shared/fspiop';
 import type { WebOutboundModule } from './web-outbound.module';
-import { JwtPolicy } from './component';
+import { JwtPolicy, ParticipantGroupVisibility } from './component';
 
 export class WebOutboundSettings
     implements WebOutboundModule.RequiredSettings {
 
     constructor(private readonly configService: ConfigService = new ConfigService()) {
 
+    }
+
+    participantGroupVisibility(): ParticipantGroupVisibility {
+        return ParticipantGroupVisibility.fromConfig(
+            this.readOptionalString('PARTICIPANT_GROUPS'),
+            this.readOptionalString('PARTICIPANT_GROUP_DEFAULT'),
+            this.readOptionalString('PARTICIPANT_GROUP_VISIBILITY'),
+        );
     }
 
     natsUrl(): string {

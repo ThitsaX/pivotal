@@ -27,6 +27,22 @@ function settings(overrides: Record<string, string | undefined> = {}): WebOutbou
     return new WebOutboundSettings(new ConfigService({...BASE_ENV, ...overrides}));
 }
 
+describe('WebOutboundSettings participant group visibility', () => {
+    const valid = {
+        PARTICIPANT_GROUPS: 'fut:qaTestDfsp1,qaTestDfsp2;cug:testing123',
+        PARTICIPANT_GROUP_DEFAULT: 'live',
+        PARTICIPANT_GROUP_VISIBILITY: 'live:live;fut:live,cug,fut;cug:live,cug',
+    };
+    const list = [{fspId: 'DemoDFSP1'}, {fspId: 'qaTestDfsp1'}, {fspId: 'testing123'}];
+
+    it('reads the configured groups and visibility', () => {
+        const policy = settings(valid).participantGroupVisibility();
+        assert.deepEqual(policy.filter(list), [list[0]]);
+        assert.deepEqual(policy.filter(list, 'fut'), list);
+        assert.deepEqual(policy.filter(list, 'cug'), [list[0], list[2]]);
+    });
+});
+
 describe('WebOutboundSettings payer fee validation', () => {
     it('disables mandatory payer fees by default', () => {
         const outboundSettings = settings().outboundSettings();

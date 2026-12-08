@@ -9,7 +9,7 @@ import {
     ParticipantDomainModule,
     ParticipantJwsPrivateKeyStore,
 } from '@core/participant/domain';
-import { AccessGuard, DfspCertificateGuard, JwtPolicy, ParticipantGovernmentPayerDisplayNameStore, RequestLogMiddleware } from './component';
+import { AccessGuard, DfspCertificateGuard, JwtPolicy, ParticipantGovernmentPayerDisplayNameStore, ParticipantGroupVisibility, RequestLogMiddleware } from './component';
 import { CentralRegistryController, CurrentFxRateController, DfspListController, SendMoneyController, TransferStatusController } from './controllers';
 import { WebOutboundSettings } from './required.settings';
 import { AccessKeyStore, PrivateKeyStore } from '@shared/security';
@@ -80,6 +80,11 @@ export class WebOutboundModule implements NestModule {
                 inject: asyncOptions.inject ?? [],
             },
             {
+                provide: ParticipantGroupVisibility,
+                useFactory: (settings: WebOutboundModule.RequiredSettings): ParticipantGroupVisibility => settings.participantGroupVisibility(),
+                inject: [REQUIRED_SETTINGS],
+            },
+            {
                 provide: AccessKeyStore,
                 useFactory: (cache: ParticipantSigningKeysCache): AccessKeyStore => {
                     return new ParticipantAccessKeyStore(cache);
@@ -140,6 +145,7 @@ export namespace WebOutboundModule {
         extends ParticipantDomainModule.RequiredSettings,
             OutboundDomainModule.RequiredSettings {
         jwtPolicy(): JwtPolicy;
+        participantGroupVisibility(): ParticipantGroupVisibility;
 
         /** Whether a caller may reach the DFSP-facing leg without a client certificate. */
         dfspFacingMutualTlsMandatory(): boolean;
