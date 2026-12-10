@@ -46,7 +46,7 @@ const sdkFulfilmentOf = (packet: IlpPrepare, secret: string): string => createHm
 ).update(Buffer.from(Buffer.from(transactionJsonOf(packet), 'utf8').toString('base64'), 'ascii')).digest('base64url');
 
 const transformer = (validateTarget: boolean): Iso20022Transformer => new Iso20022Transformer(
-    new FspiopSettings('hub', '', '', '', false, false, ApiType.ISO20022, validateTarget),
+    new FspiopSettings('hub', '', '', '', '', false, false, ApiType.ISO20022, validateTarget),
 );
 
 const transferRequest = (vector: ReferenceVector): TransfersPostRequest => ({

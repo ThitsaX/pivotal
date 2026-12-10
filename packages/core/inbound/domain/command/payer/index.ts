@@ -12,3 +12,5 @@ export * from './handle-put-transfers.command';
 export * from './handle-put-transfers.handler';
 export * from './handle-put-transfers-error.command';
 export * from './handle-put-transfers-error.handler';
+export * from './handle-post-transaction-requests.command';
+export * from './handle-post-transaction-requests.handler';

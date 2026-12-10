@@ -81,7 +81,7 @@ describe('ISO 20022 target validation settings', () => {
 });
 
 function transformerSettings(validateTarget: boolean): FspiopSettings {
-    return new FspiopSettings('hub', '', '', '', false, false, ApiType.ISO20022, validateTarget);
+    return new FspiopSettings('hub', '', '', '', '', false, false, ApiType.ISO20022, validateTarget);
 }
 
 describe('Iso20022Transformer target validation', () => {

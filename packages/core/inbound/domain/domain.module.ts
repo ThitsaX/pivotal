@@ -2,16 +2,22 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {DynamicModule, Module} from '@nestjs/common';
 import {CqrsModule} from '@nestjs/cqrs';
+import {TypeOrmModule as NestJsTypeOrmModule} from '@nestjs/typeorm';
 import {AuditProducerModule} from '@core/audit/producer';
+import {PIVOTAL_DB_WRITE_CONNECTION_NAME} from '@core/audit/domain/repository';
 import {ConnectorPublisherModule} from '@core/connector/publisher';
+import {RequestToPay, RequestToPayRepository} from '@core/outbound/domain';
 import {FspiopPubSubModule} from '@shared/fspiop';
 import {
     HandleGetPartiesHandler,
     HandlePatchTransfersHandler,
     HandlePostQuotesHandler,
     HandlePostTransfersHandler,
+    HandlePutTransactionRequestsErrorHandler,
+    HandlePutTransactionRequestsHandler,
 } from './command/payee';
 import {
+    HandlePostTransactionRequestsHandler,
     HandlePutPartiesErrorHandler,
     HandlePutPartiesHandler,
     HandlePutQuotesErrorHandler,
@@ -31,6 +37,9 @@ const CommandHandlers = [
     HandlePutQuotesErrorHandler,
     HandlePutTransfersHandler,
     HandlePutTransfersErrorHandler,
+    HandlePostTransactionRequestsHandler,
+    HandlePutTransactionRequestsHandler,
+    HandlePutTransactionRequestsErrorHandler,
 ];
 
 @Module({})
@@ -56,9 +65,10 @@ export class InboundDomainModule {
                     inject: asyncOptions.inject ?? [],
                     useFactory: asyncOptions.useFactory,
                 }),
+                NestJsTypeOrmModule.forFeature([RequestToPay], PIVOTAL_DB_WRITE_CONNECTION_NAME),
                 ...(asyncOptions.imports ?? []),
             ],
-            providers: [...CommandHandlers],
+            providers: [...CommandHandlers, RequestToPayRepository],
             exports: [CqrsModule],
         };
     }

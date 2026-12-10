@@ -22,6 +22,8 @@ import {
     PartyIdType,
     QuotesIDPutResponse,
     QuotesPostRequest,
+    TransactionRequestsIDPutResponse,
+    TransactionRequestsPostRequest,
     TransfersIDPatchResponse,
     TransfersIDPutResponse,
     TransfersPostRequest,
@@ -267,6 +269,48 @@ export class FspiopAxios {
             ? await this.iso20022Transformer.fspiopPatchTransfersToIso(body)
             : body;
         await this.patch(`${baseUrl}/transfers/${id}`, resolvedBody, resolvedHeaders);
+    }
+
+    // ─── Transaction Requests ───────────────────────────────────────────────────
+
+    /**
+     * Payee Pivotal → Hub: create a request to pay.
+     * Hub answers later with PUT /transactionRequests/{id} (async; this returns void on 202).
+     */
+    async postTransactionRequests(
+        baseUrl: string,
+        headers: FspiopHeadersMap,
+        body: TransactionRequestsPostRequest,
+    ): Promise<void> {
+        await this.post(`${baseUrl}/transactionRequests`, body, headers);
+    }
+
+    /**
+     * Ask the Hub for the current transaction-request state (async callback follows).
+     */
+    async getTransactionRequests(baseUrl: string, headers: FspiopHeadersMap, id: string): Promise<void> {
+        await this.get(`${baseUrl}/transactionRequests/${id}`, headers);
+    }
+
+    /**
+     * Payer (or callback path) → Hub: RECEIVED / REJECTED / etc.
+     */
+    async putTransactionRequests(
+        baseUrl: string,
+        headers: FspiopHeadersMap,
+        id: string,
+        body: TransactionRequestsIDPutResponse,
+    ): Promise<void> {
+        await this.put(`${baseUrl}/transactionRequests/${id}`, body, headers);
+    }
+
+    async putTransactionRequestsError(
+        baseUrl: string,
+        headers: FspiopHeadersMap,
+        id: string,
+        response: ErrorInformationResponse,
+    ): Promise<void> {
+        await this.put(`${baseUrl}/transactionRequests/${id}/error`, response, headers);
     }
 
     // ─── FX Quotes ──────────────────────────────────────────────────────────────

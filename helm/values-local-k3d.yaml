@@ -25,6 +25,7 @@ global:
     FSPIOP_PARTIES_URL: http://account-lookup-service:4002
     FSPIOP_QUOTES_URL: http://quoting-service:3002
     FSPIOP_TRANSFERS_URL: http://ml-api-adapter:3000
+    FSPIOP_TRANSACTION_REQUESTS_URL: http://transaction-requests-service:4003
     FSPIOP_SWITCH_ID: hub
     FSPIOP_USE_JWS: "true"
     FSPIOP_SOCKET_TIMEOUT_MS: "30000"
@@ -121,6 +122,7 @@ webOutbound:
     FSPIOP_PARTIES_URL: http://account-lookup-service:4002
     FSPIOP_QUOTES_URL: http://quoting-service:3002
     FSPIOP_TRANSFERS_URL: http://ml-api-adapter:3000
+    FSPIOP_TRANSACTION_REQUESTS_URL: http://transaction-requests-service:4003
     FSPIOP_USE_JWS: "true"
     FSPIOP_TLS_VERIFY_SERVER_CERT: "false"
     FSPIOP_TLS_VERIFY_DOMAIN: "false"

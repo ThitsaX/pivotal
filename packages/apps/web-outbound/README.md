@@ -51,7 +51,7 @@ from the MySQL `transactions` table, not the TTL-bound Redis transfer cache.
 - `NATS_MAX_RECONNECT_ATTEMPTS`: NATS reconnect cap (`-1` = unlimited, default). Set e.g. `30` or `40` to stop after that many tries.
 - `NATS_RECONNECT_TIME_WAIT_MS`: delay between reconnect attempts (default `2000`).
 - `REDIS_URL`, `REDIS_CACHE_ITEM_TIMEOUT_MS`: temporary transfer state.
-- `FSPIOP_*_URL`: Hub parties, quotes, and transfers endpoints.
+- `FSPIOP_*_URL`: Hub parties, quotes, transfers, and transaction-requests endpoints.
 - `FSPIOP_SWITCH_ID`: Hub FSP ID expected in FSPIOP headers.
 - `CATALYST_URL`, `CATALYST_SOCKET_TIMEOUT_MS`, `CATALYST_CONNECTION_TIMEOUT_MS`: Catalyst current-rate API connection.
 - `FSPIOP_USE_JWS`, `FSPIOP_USE_MUTUAL_TLS`: outbound Hub security switches.

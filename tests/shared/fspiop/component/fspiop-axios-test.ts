@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import {AxiosInstance, AxiosRequestConfig} from 'axios';
 import {describe, it} from 'node:test';
-import {FspiopAxios, FspiopAxiosError, FspiopHeaders, FspiopSettings, PartyIdType, QuotesPostRequest} from '../../../../packages/shared/fspiop';
+import {FspiopAxios, FspiopAxiosError, FspiopHeaders, FspiopSettings, PartyIdType, QuotesPostRequest, TransactionRequestsPostRequest} from '../../../../packages/shared/fspiop';
 import {Iso20022Transformer} from '../../../../packages/shared/iso20022/iso20022-transformer';
 import {ApiType} from '../../../../packages/shared/iso20022/api-type';
 
@@ -9,7 +9,7 @@ describe('FspiopAxios', () => {
 
     it('uses the injected transformer only for ISO requests', async (t) => {
         for (const apiType of [ApiType.ISO20022, ApiType.FSPIOP]) {
-            const settings = new FspiopSettings('hub', '', '', '', false, false, apiType, false);
+            const settings = new FspiopSettings('hub', '', '', '', '', false, false, apiType, false);
             const transformer = new Iso20022Transformer(settings);
             const convertedBody = {converted: true};
             const convert = t.mock.method(transformer, 'fspiopPostQuotesToIso', async () => convertedBody);
@@ -27,9 +27,38 @@ describe('FspiopAxios', () => {
         }
     });
 
+    it('posts transaction requests to /transactionRequests without transforming the body', async () => {
+        const settings = new FspiopSettings('hub', '', '', '', '', false, false, ApiType.FSPIOP, false);
+        let sentUrl: string | undefined;
+        let sentBody: unknown;
+        const client = {
+            post: async (url: string, body: unknown) => {
+                sentUrl = url;
+                sentBody = body;
+            },
+        } as AxiosInstance;
+        const fspiopAxios = new FspiopAxios(
+            settings,
+            new Iso20022Transformer(settings),
+            {},
+            [],
+            {},
+            undefined,
+            client,
+        );
+        const body = new TransactionRequestsPostRequest();
+        body.transactionRequestId = 'tr-1';
+
+        await fspiopAxios.postTransactionRequests('http://trs.example', {}, body);
+
+        assert.equal(sentUrl, 'http://trs.example/transactionRequests');
+        assert.equal(sentBody, body);
+    });
+
     it('should map transport failure to destination communication error with non-empty description', async () => {
         const settings = new FspiopSettings(
             'switch',
+            'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
@@ -62,6 +91,7 @@ describe('FspiopAxios', () => {
     it('should send the ISO20022 content-type on ISO20022 get parties requests', async () => {
         const settings = new FspiopSettings(
             'switch',
+            'http://example.test',
             'http://example.test',
             'http://example.test',
             'http://example.test',
@@ -103,6 +133,7 @@ describe('FspiopAxios', () => {
     it('should keep ISO20022 content-type on get requests without duplicate default Content-Type', async () => {
         const settings = new FspiopSettings(
             'switch',
+            'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
@@ -149,6 +180,7 @@ describe('FspiopAxios', () => {
     it('should keep FSPIOP content-type on get requests without duplicate default Content-Type', async () => {
         const settings = new FspiopSettings(
             'switch',
+            'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',
             'http://127.0.0.1:59999',

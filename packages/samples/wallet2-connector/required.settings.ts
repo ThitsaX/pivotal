@@ -25,6 +25,7 @@ export class Wallet2ConnectorSettings implements ConnectorConsumerModule.Require
     private static readonly DEFAULT_PARTIES_URL = 'http://localhost:5003';
     private static readonly DEFAULT_QUOTES_URL = 'http://localhost:5003';
     private static readonly DEFAULT_TRANSFERS_URL = 'http://localhost:5003';
+    private static readonly DEFAULT_TRANSACTION_REQUESTS_URL = 'http://localhost:5003';
     private static readonly DEFAULT_SWITCH_ID = 'switch';
     private static readonly DEFAULT_USE_JWS = false;
     private static readonly DEFAULT_USE_MUTUAL_TLS = false;
@@ -61,6 +62,10 @@ export class Wallet2ConnectorSettings implements ConnectorConsumerModule.Require
             this.readString('FSPIOP_PARTIES_URL', Wallet2ConnectorSettings.DEFAULT_PARTIES_URL),
             this.readString('FSPIOP_QUOTES_URL', Wallet2ConnectorSettings.DEFAULT_QUOTES_URL),
             this.readString('FSPIOP_TRANSFERS_URL', Wallet2ConnectorSettings.DEFAULT_TRANSFERS_URL),
+            this.readString(
+                'FSPIOP_TRANSACTION_REQUESTS_URL',
+                Wallet2ConnectorSettings.DEFAULT_TRANSACTION_REQUESTS_URL,
+            ),
             this.readBoolean('FSPIOP_USE_JWS', Wallet2ConnectorSettings.DEFAULT_USE_JWS),
             this.readBoolean('FSPIOP_USE_MUTUAL_TLS', Wallet2ConnectorSettings.DEFAULT_USE_MUTUAL_TLS),
             apiType,

@@ -5,4 +5,5 @@ export * from './cache';
 export * from './component';
 export * from './command';
 export * from './dto';
+export * from './model';
 export * from './query';

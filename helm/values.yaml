@@ -24,6 +24,7 @@ global:
     FSPIOP_PARTIES_URL: http://web-inbound:3201
     FSPIOP_QUOTES_URL: http://web-inbound:3201
     FSPIOP_TRANSFERS_URL: http://web-inbound:3201
+    FSPIOP_TRANSACTION_REQUESTS_URL: http://web-inbound:3201
     FSPIOP_SWITCH_ID: hub
     API_TYPE: fspiop
     FSPIOP_TRANSFORM_VALIDATE_TARGET: "false"
@@ -322,6 +323,7 @@ webOutbound:
     # FSPIOP_PARTIES_URL: https://hub.example.com
     # FSPIOP_QUOTES_URL: https://hub.example.com
     # FSPIOP_TRANSFERS_URL: https://hub.example.com
+    # FSPIOP_TRANSACTION_REQUESTS_URL: https://hub.example.com
     #
     # JWS signing towards the Hub. Each tenant is also switched on per participant:
     # FSPIOP_USE_JWS: "true"
@@ -577,6 +579,7 @@ connectors: []
 #     FSPIOP_PARTIES_URL: https://hub.example.com
 #     FSPIOP_QUOTES_URL: https://hub.example.com
 #     FSPIOP_TRANSFERS_URL: https://hub.example.com
+#     FSPIOP_TRANSACTION_REQUESTS_URL: https://hub.example.com
 #     FSPIOP_USE_JWS: "true"
 #     FSPIOP_USE_MUTUAL_TLS: "true"
 #     FSPIOP_MTLS_CLIENT_CERT_PATH: /etc/pivotal/hub-client-tls/tls.crt

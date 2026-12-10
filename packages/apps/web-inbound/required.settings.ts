@@ -71,6 +71,7 @@ export class WebInboundSettings implements WebInboundModule.RequiredSettings {
             this.readRequiredString('FSPIOP_PARTIES_URL'),
             this.readRequiredString('FSPIOP_QUOTES_URL'),
             this.readRequiredString('FSPIOP_TRANSFERS_URL'),
+            this.readRequiredString('FSPIOP_TRANSACTION_REQUESTS_URL'),
             this.readRequiredBoolean('FSPIOP_USE_JWS'),
             this.readRequiredBoolean('FSPIOP_USE_MUTUAL_TLS'),
             ApiType.parse(this.readRequiredString('API_TYPE')),

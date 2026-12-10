@@ -8,3 +8,7 @@ export * from './get-transfer-status.query';
 export * from './get-transfer-status.handler';
 export * from './get-current-fx-rate.query';
 export * from './get-current-fx-rate.handler';
+export * from './get-request-to-pay.query';
+export * from './get-request-to-pay.handler';
+export * from './get-request-to-pay-transfer.query';
+export * from './get-request-to-pay-transfer.handler';

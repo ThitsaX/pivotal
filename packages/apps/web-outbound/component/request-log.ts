@@ -3,6 +3,9 @@
 
 const UNKNOWN = 'unknown';
 const POST_SEND_MONEY_PATH = '/secured/sendmoney';
+const POST_REQUEST_TO_PAY_PATH = '/secured/requesttopay';
+const POST_REQUEST_TO_PAY_TRANSFER_PATH = '/secured/requesttopaytransfer';
+const PUT_REQUEST_TO_PAY_TRANSFER_PATH = /^\/secured\/requesttopaytransfer\/([^/?]+)$/;
 const REGISTER_MSISDN_PATH = '/secured/registry/msisdn';
 const PUT_SEND_MONEY_PATH = /^\/secured\/sendmoney\/([^/?]+)$/;
 const AUTHORIZATION_HEADER = 'authorization';
@@ -55,6 +58,21 @@ export interface LoggableSendMoneyRequest {
     to?: { idValue?: string };
 }
 
+interface LoggableRequestToPayRequest {
+    homeR2PTxId?: string;
+    payer?: { idValue?: string; fspId?: string };
+    payee?: { idValue?: string };
+}
+
+interface LoggableRequestToPayTransferRequest {
+    transactionRequestId?: string;
+    homeTransactionId?: string;
+}
+
+interface LoggablePutRequestToPayTransferRequest {
+    acceptQuote?: unknown;
+}
+
 interface LoggablePutSendMoneyRequest {
     acceptParty?: unknown;
     acceptQuote?: unknown;
@@ -97,6 +115,31 @@ export const formatSendMoneyRequestLog = (body: unknown): string => {
         + `: ${stringifyForLog(body)}`;
 };
 
+export const toRequestToPayIdentifiers = (body: unknown): string => {
+    const request = (body ?? {}) as LoggableRequestToPayRequest;
+
+    return `homeR2PTxId ${request.homeR2PTxId ?? UNKNOWN}`
+        + ` payer.idValue ${request.payer?.idValue ?? UNKNOWN}`
+        + ` payee.idValue ${request.payee?.idValue ?? UNKNOWN}`;
+};
+
+export const formatRequestToPayRequestLog = (body: unknown): string => {
+    return `Post RequestToPay request for ${toRequestToPayIdentifiers(body)}`
+        + `: ${stringifyForLog(body)}`;
+};
+
+export const toRequestToPayTransferIdentifiers = (body: unknown): string => {
+    const request = (body ?? {}) as LoggableRequestToPayTransferRequest;
+
+    return `transactionRequestId ${request.transactionRequestId ?? UNKNOWN}`
+        + ` homeTransactionId ${request.homeTransactionId ?? UNKNOWN}`;
+};
+
+export const formatRequestToPayTransferRequestLog = (body: unknown): string => {
+    return `Post RequestToPayTransfer request for ${toRequestToPayTransferIdentifiers(body)}`
+        + `: ${stringifyForLog(body)}`;
+};
+
 const hasRequestBody = (body: unknown): boolean => {
     if (body == null) {
         return false;
@@ -126,7 +169,25 @@ export const formatRequestBodyLog = (
         return formatSendMoneyRequestLog(body);
     }
 
+    if (normalizedMethod === 'POST' && normalizedPath === POST_REQUEST_TO_PAY_PATH) {
+        return formatRequestToPayRequestLog(body);
+    }
+
+    if (normalizedMethod === 'POST' && normalizedPath === POST_REQUEST_TO_PAY_TRANSFER_PATH) {
+        return formatRequestToPayTransferRequestLog(body);
+    }
+
     if (normalizedMethod === 'PUT') {
+        const rtpTransferMatch = PUT_REQUEST_TO_PAY_TRANSFER_PATH.exec(normalizedPath);
+
+        if (rtpTransferMatch != null) {
+            const transactionRequestId = rtpTransferMatch[1];
+            const request = (body ?? {}) as LoggablePutRequestToPayTransferRequest;
+            return `Put RequestToPayTransfer Request for ${transactionRequestId}`
+                + ` acceptQuote=${String(request.acceptQuote)}`
+                + ` : ${stringifyForLog(body)}`;
+        }
+
         const match = PUT_SEND_MONEY_PATH.exec(normalizedPath);
 
         if (match != null) {

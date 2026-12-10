@@ -29,7 +29,7 @@ describe('WebInbound HTTP representation validation', () => {
             const module = await Test.createTestingModule({
                 controllers: [PartiesController, QuotesController, TransfersController],
                 providers: [
-                    {provide: FspiopSettings, useValue: new FspiopSettings('hub', '', '', '', false, false, mode, false)},
+                    {provide: FspiopSettings, useValue: new FspiopSettings('hub', '', '', '', '', false, false, mode, false)},
                     {provide: CommandBus, useValue: {execute: async (command: unknown): Promise<void> => {commands.push(command);}}},
                     {provide: Iso20022Transformer, useValue: {
                         isoPostQuotesToFspiop: transform,

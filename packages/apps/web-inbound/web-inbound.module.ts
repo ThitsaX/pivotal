@@ -10,7 +10,12 @@ import {
 } from '@core/participant/domain';
 import {InboundDomainModule} from '@core/inbound/domain';
 import {FspInboundGuard, FspiopSettings} from '@shared/fspiop';
-import {PartiesController, QuotesController, TransfersController,} from './controllers';
+import {
+    PartiesController,
+    QuotesController,
+    TransactionRequestsController,
+    TransfersController,
+} from './controllers';
 import {WebInboundSettings} from './required.settings';
 import {ParticipantSigningKeysCache} from "@core/participant/domain/component/store/participant-signing-keys-cache";
 import {Iso20022Transformer} from '@shared/iso20022/iso20022-transformer';
@@ -47,6 +52,7 @@ export class WebInboundModule {
                 PartiesController,
                 QuotesController,
                 TransfersController,
+                TransactionRequestsController,
             ],
             providers: [
                 ...WebInboundModule.createProviders(asyncOptions),

@@ -161,7 +161,7 @@ describe('JWS over a real Vault (integration)', () => {
         // Now the receiving side, with the guard in its strictest mode.
         const guard = new FspInboundGuard(
             new SingleKeyPublicStore(publicKey),
-            new FspiopSettings('hub', '', '', '', true, false, ApiType.FSPIOP, false),
+            new FspiopSettings('hub', '', '', '', '', true, false, ApiType.FSPIOP, false),
             new StaticJwsPolicyStore(true, FspiopVerifyMode.Require),
         );
 
@@ -206,7 +206,7 @@ describe('JWS over a real Vault (integration)', () => {
 
         const guard = new FspInboundGuard(
             new SingleKeyPublicStore(publicKey),
-            new FspiopSettings('hub', '', '', '', true, false, ApiType.FSPIOP, false),
+            new FspiopSettings('hub', '', '', '', '', true, false, ApiType.FSPIOP, false),
             new StaticJwsPolicyStore(true, FspiopVerifyMode.Require),
         );
 

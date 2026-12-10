@@ -6,6 +6,7 @@ import {ConnectorGetPartiesPublisher} from './connector-get-parties.publisher';
 import {ConnectorPostQuotesPublisher} from './connector-post-quotes.publisher';
 import {ConnectorPostTransfersPublisher} from './connector-post-transfers.publisher';
 import {ConnectorPatchTransfersPublisher} from './connector-patch-transfers.publisher';
+import {ConnectorPostTransactionRequestsPublisher} from './connector-post-transaction-requests.publisher';
 
 @Module({})
 export class ConnectorPublisherModule {
@@ -28,6 +29,7 @@ export class ConnectorPublisherModule {
                 ConnectorPostQuotesPublisher,
                 ConnectorPostTransfersPublisher,
                 ConnectorPatchTransfersPublisher,
+                ConnectorPostTransactionRequestsPublisher,
             ],
         };
     }
@@ -52,6 +54,11 @@ export class ConnectorPublisherModule {
             {
                 provide: ConnectorPatchTransfersPublisher,
                 useFactory: (ncs: NatsClientService) => new ConnectorPatchTransfersPublisher(ncs),
+                inject: [NatsClientService],
+            },
+            {
+                provide: ConnectorPostTransactionRequestsPublisher,
+                useFactory: (ncs: NatsClientService) => new ConnectorPostTransactionRequestsPublisher(ncs),
                 inject: [NatsClientService],
             },
         ];

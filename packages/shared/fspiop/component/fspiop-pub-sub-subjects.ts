@@ -115,4 +115,22 @@ export namespace FspiopPubSubSubjects {
             return `${PREFIX}transfers-error:${payer}:${transferId}`;
         }
     }
+
+    /**
+     * Request-to-pay callbacks. The waiter is the FSP that sent POST /transactionRequests
+     * (the payee). Subject key is payeeFsp + transactionRequestId.
+     */
+    export class TransactionRequests {
+
+        private constructor() {
+        }
+
+        static forSuccess(payee: string, transactionRequestId: string): string {
+            return `${PREFIX}transactionRequests:${payee}:${transactionRequestId}`;
+        }
+
+        static forError(payee: string, transactionRequestId: string): string {
+            return `${PREFIX}transactionRequests-error:${payee}:${transactionRequestId}`;
+        }
+    }
 }

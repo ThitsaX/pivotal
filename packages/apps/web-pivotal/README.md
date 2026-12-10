@@ -4,7 +4,7 @@
 
 ## Responsibilities
 
-- Runs audit, auth, and participant database migrations at startup.
+- Runs audit, auth, participant, and outbound database migrations at startup.
 - Seeds IAM roles, permissions, menus, and the configured admin user.
 - Exposes login, refresh, logout, password change, and current-user APIs.
 - Exposes participant onboarding, endpoint, currency, and signing-key APIs.

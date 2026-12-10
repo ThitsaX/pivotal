@@ -10,7 +10,7 @@ import {
     ParticipantJwsPrivateKeyStore,
 } from '@core/participant/domain';
 import { AccessGuard, DfspCertificateGuard, JwtPolicy, ParticipantGovernmentPayerDisplayNameStore, RequestLogMiddleware } from './component';
-import { CentralRegistryController, CurrentFxRateController, DfspListController, SendMoneyController, TransferStatusController } from './controllers';
+import { CentralRegistryController, CurrentFxRateController, DfspListController, RequestToPayController, RequestToPayTransferController, SendMoneyController, TransferStatusController } from './controllers';
 import { WebOutboundSettings } from './required.settings';
 import { AccessKeyStore, PrivateKeyStore } from '@shared/security';
 import { ParticipantSigningKeysCache } from "@core/participant/domain/component/store/participant-signing-keys-cache";
@@ -61,6 +61,8 @@ export class WebOutboundModule implements NestModule {
             ],
             controllers: [
                 SendMoneyController,
+                RequestToPayController,
+                RequestToPayTransferController,
                 DfspListController,
                 CentralRegistryController,
                 TransferStatusController,

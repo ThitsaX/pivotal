@@ -9,11 +9,23 @@ interface SendMoneyRequestBody {
     from?: {idValue?: unknown};
 }
 
+interface RequestToPayRequestBody {
+    payee?: {idValue?: unknown};
+}
+
 /** Logs headers and route-specific request bodies before guards run. */
 @Injectable()
 export class RequestLogMiddleware implements NestMiddleware {
 
     private static readonly POST_SEND_MONEY_PATH = '/secured/sendmoney';
+
+    private static readonly POST_REQUEST_TO_PAY_PATH = '/secured/requesttopay';
+
+    private static readonly POST_REQUEST_TO_PAY_TRANSFER_PATH = '/secured/requesttopaytransfer';
+
+    private static readonly REQUEST_TO_PAY_TRANSFER_PATH = /^\/secured\/requesttopaytransfer\/([^/?]+)$/;
+
+    private static readonly REQUEST_TO_PAY_PATH = /^\/secured\/requesttopay\/([^/?]+)$/;
 
     private static readonly SEND_MONEY_TRANSFER_PATH = /^\/secured\/sendmoney\/([^/?]+)$/;
 
@@ -52,6 +64,37 @@ export class RequestLogMiddleware implements NestMiddleware {
             return {
                 [MdcContext.ID_VALUE]: typeof idValue === 'string' ? idValue : undefined,
             };
+        }
+
+        if (method === 'POST' && path === RequestLogMiddleware.POST_REQUEST_TO_PAY_PATH) {
+            const body = (request.body ?? {}) as RequestToPayRequestBody;
+            const idValue = body.payee?.idValue;
+
+            return {
+                [MdcContext.ID_VALUE]: typeof idValue === 'string' ? idValue : undefined,
+            };
+        }
+
+        if (method === 'POST' && path === RequestLogMiddleware.POST_REQUEST_TO_PAY_TRANSFER_PATH) {
+            const body = (request.body ?? {}) as {transactionRequestId?: unknown};
+            const transactionRequestId = body.transactionRequestId;
+
+            return {
+                [MdcContext.TRANSFER_ID]:
+                    typeof transactionRequestId === 'string' ? transactionRequestId : undefined,
+            };
+        }
+
+        const requestToPayTransferMatch = RequestLogMiddleware.REQUEST_TO_PAY_TRANSFER_PATH.exec(path);
+
+        if (requestToPayTransferMatch != null) {
+            return {[MdcContext.TRANSFER_ID]: requestToPayTransferMatch[1]};
+        }
+
+        const requestToPayMatch = RequestLogMiddleware.REQUEST_TO_PAY_PATH.exec(path);
+
+        if (requestToPayMatch != null) {
+            return {[MdcContext.TRANSFER_ID]: requestToPayMatch[1]};
         }
 
         const sendMoneyMatch = RequestLogMiddleware.SEND_MONEY_TRANSFER_PATH.exec(path);

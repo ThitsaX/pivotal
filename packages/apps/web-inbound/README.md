@@ -7,6 +7,7 @@
 - Receives Hub party requests and party callbacks under `/parties`.
 - Receives Hub quote requests and quote callbacks under `/quotes`.
 - Receives Hub transfer requests, transfer callbacks, and transfer patches under `/transfers`.
+- Receives Hub request-to-pay traffic under `/transactionRequests`.
 - Publishes connector work for wallets or backend adapters through NATS.
 - Publishes FSPIOP responses to the shared response stream consumed by `web-outbound`.
 - Can enforce JWS and mTLS for inbound FSPIOP traffic.
@@ -32,6 +33,9 @@ Default port: `3201`.
 - `PUT /transfers/:transferId`
 - `PUT /transfers/:transferId/error`
 - `PATCH /transfers/:transferId`
+- `POST /transactionRequests`
+- `PUT /transactionRequests/:transactionRequestId`
+- `PUT /transactionRequests/:transactionRequestId/error`
 
 ## Transfer Patch Flow
 

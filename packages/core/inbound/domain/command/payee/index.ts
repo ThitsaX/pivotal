@@ -8,3 +8,7 @@ export * from './handle-post-transfers.command';
 export * from './handle-post-transfers.handler';
 export * from './handle-patch-transfers.command';
 export * from './handle-patch-transfers.handler';
+export * from './handle-put-transaction-requests.command';
+export * from './handle-put-transaction-requests.handler';
+export * from './handle-put-transaction-requests-error.command';
+export * from './handle-put-transaction-requests-error.handler';

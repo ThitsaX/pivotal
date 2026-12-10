@@ -36,6 +36,12 @@ export class OutboundSettings {
         /** Catalyst base URL used by the current FX rate pass-through. */
         public readonly catalystUrl: string = 'http://localhost:4000',
         public readonly catalystAxiosParams: CatalystAxiosParams = {},
+        /** Background OPEN → EXPIRED job for request-to-pay. */
+        public readonly rtpExpireEnabled: boolean = true,
+        /** How often the expire job runs. */
+        public readonly rtpExpireIntervalMs: number = 5 * 60 * 1000,
+        /** Max rows expired per tick. */
+        public readonly rtpExpireBatchSize: number = 200,
     ) {
     }
 

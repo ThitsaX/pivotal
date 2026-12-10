@@ -7,10 +7,12 @@ import { AuditProducerModule } from '@core/audit/producer';
 import { Transaction } from '@core/audit/domain/model';
 import { PIVOTAL_DB_READ_CONNECTION_NAME } from '@core/audit/domain/repository';
 import { AmountTypeConstraint, FspiopAccessTokenProvider, FspiopAxios, FspiopBearerTokenInterceptor, FspiopPubSubModule, FspiopSettings, FspiopSigningInterceptor, JwsSigner, MutualTlsAgent } from '@shared/fspiop';
-import { PostSendMoneyHandler, PutAcceptPartyHandler, PutAcceptQuoteHandler, RegisterMsisdnHandler } from './command';
-import { GetCurrentFxRateHandler, GetDfspListByUsecaseHandler, GetDfspListHandler, GetTransferStatusHandler } from './query';
+import { PIVOTAL_DB_WRITE_CONNECTION_NAME } from '@core/audit/domain/repository';
+import { PostRequestToPayHandler, PostRequestToPayTransferHandler, PostSendMoneyHandler, PutAcceptPartyHandler, PutAcceptQuoteHandler, PutRequestToPayTransferHandler, RegisterMsisdnHandler } from './command';
+import { GetCurrentFxRateHandler, GetDfspListByUsecaseHandler, GetDfspListHandler, GetRequestToPayHandler, GetRequestToPayTransferHandler, GetTransferStatusHandler } from './query';
 import {Iso20022Transformer} from '@shared/iso20022/iso20022-transformer';
-import { AmountDecimalValidator, GovernmentPayerNameResolver, HasPayeeFspIdConstraint, OracleCentralRegistryClient, OutboundSettings, PayerProvidedFeesValidator, PrefixOracleClient, RedisClient, SuspiciousTransactionMonitor, TransferStatusRepository } from './component';
+import { AmountDecimalValidator, GovernmentPayerNameResolver, HasPayeeFspIdConstraint, OracleCentralRegistryClient, OutboundSettings, PayerProvidedFeesValidator, PrefixOracleClient, RedisClient, RequestToPayAttemptRepository, RequestToPayExpireScheduler, RequestToPayRepository, SuspiciousTransactionMonitor, TransferStatusRepository } from './component';
+import { RequestToPay, RequestToPayAttempt } from './model';
 import * as https from "node:https";
 import { CaStore, ClientCertStore, PrivateKeyStore } from "@shared/security";
 import { CatalystAxios } from '@shared/catalyst';
@@ -18,6 +20,9 @@ import { CatalystAxios } from '@shared/catalyst';
 const REQUIRED_SETTINGS = Symbol('OutboundDomainRequiredSettings');
 const CommandHandlers = [
     PostSendMoneyHandler,
+    PostRequestToPayHandler,
+    PostRequestToPayTransferHandler,
+    PutRequestToPayTransferHandler,
     PutAcceptPartyHandler,
     PutAcceptQuoteHandler,
     RegisterMsisdnHandler,
@@ -27,6 +32,8 @@ const QueryHandlers = [
     GetDfspListHandler,
     GetTransferStatusHandler,
     GetCurrentFxRateHandler,
+    GetRequestToPayHandler,
+    GetRequestToPayTransferHandler,
 ];
 
 @Module({})
@@ -48,6 +55,10 @@ export class OutboundDomainModule {
                     useFactory: asyncOptions.useFactory,
                 }),
                 NestJsTypeOrmModule.forFeature([Transaction], PIVOTAL_DB_READ_CONNECTION_NAME),
+                NestJsTypeOrmModule.forFeature(
+                    [RequestToPay, RequestToPayAttempt],
+                    PIVOTAL_DB_WRITE_CONNECTION_NAME,
+                ),
                 ...(asyncOptions.imports ?? []),
             ],
             providers: [
@@ -115,10 +126,26 @@ export class OutboundDomainModule {
                 inject: [OutboundSettings, AmountDecimalValidator],
             },
             TransferStatusRepository,
-            {                                                                                                                                                                       
+            RequestToPayRepository,
+            RequestToPayAttemptRepository,
+            {
+                provide: RequestToPayExpireScheduler,
+                useFactory: (
+                    requestRepository: RequestToPayRepository,
+                    redisClient: RedisClient,
+                    outboundSettings: OutboundSettings,
+                ): RequestToPayExpireScheduler =>
+                    new RequestToPayExpireScheduler(requestRepository, redisClient, {
+                        enabled: outboundSettings.rtpExpireEnabled,
+                        intervalMs: outboundSettings.rtpExpireIntervalMs,
+                        batchSize: outboundSettings.rtpExpireBatchSize,
+                    }),
+                inject: [RequestToPayRepository, RedisClient, OutboundSettings],
+            },
+            {
                 provide: AmountTypeConstraint,
-                useFactory: (outboundSettings: OutboundSettings): AmountTypeConstraint => 
-                    new AmountTypeConstraint(outboundSettings.strictAmountType), 
+                useFactory: (outboundSettings: OutboundSettings): AmountTypeConstraint =>
+                    new AmountTypeConstraint(outboundSettings.strictAmountType),
                 inject: [OutboundSettings],
             },
             {

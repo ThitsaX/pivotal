@@ -72,6 +72,7 @@ export class WebOutboundSettings
                 this.readRequiredString('FSPIOP_PARTIES_URL'),
                 this.readRequiredString('FSPIOP_QUOTES_URL'),
                 this.readRequiredString('FSPIOP_TRANSFERS_URL'),
+                this.readRequiredString('FSPIOP_TRANSACTION_REQUESTS_URL'),
                 this.readRequiredBoolean('FSPIOP_USE_JWS'),
                 this.readRequiredBoolean('FSPIOP_USE_MUTUAL_TLS'),
                 ApiType.parse(this.readRequiredString('API_TYPE')),
@@ -97,6 +98,9 @@ export class WebOutboundSettings
                 socketTimeoutMs: this.readPositiveInteger('CATALYST_SOCKET_TIMEOUT_MS'),
                 connectionTimeoutMs: this.readPositiveInteger('CATALYST_CONNECTION_TIMEOUT_MS'),
             },
+            this.readBoolean('RTP_EXPIRE_ENABLED', true),
+            this.readPositiveIntegerOrDefault('RTP_EXPIRE_INTERVAL_MS', 5 * 60 * 1000),
+            this.readPositiveIntegerOrDefault('RTP_EXPIRE_BATCH_SIZE', 200),
         );
     }
 
@@ -222,6 +226,14 @@ export class WebOutboundSettings
 
     private readNonNegativeIntegerOrDefault(name: string, defaultValue: number): number {
         return this.readNonNegativeInteger(name) ?? defaultValue;
+    }
+
+    private readPositiveIntegerOrDefault(name: string, defaultValue: number): number {
+        const value = this.readNonNegativeInteger(name);
+        if (value == null || value <= 0) {
+            return defaultValue;
+        }
+        return value;
     }
 
     private readSuspiciousTransactionMatchingFields(): ReturnType<typeof SuspiciousTransactionMonitor.parseMatchingFields> {

@@ -16,7 +16,7 @@ describe('WebInbound JWS guard wiring', () => {
         for (const useJws of [true, false]) {
             it(`${mode}: ${useJws ? 'rejects' : 'accepts'} an unsigned body when JWS is ${useJws ? 'enabled' : 'disabled'}`, async () => {
                 const settings = new FspiopSettings(
-                    'hub', '', '', '', useJws, false, mode, false, FspiopVerifyMode.Require,
+                    'hub', '', '', '', '', useJws, false, mode, false, FspiopVerifyMode.Require,
                 );
                 const definition = WebInboundModule.forRootAsync({
                     useFactory: () => ({

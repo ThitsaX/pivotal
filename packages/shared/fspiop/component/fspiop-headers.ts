@@ -112,6 +112,28 @@ export namespace FspiopHeaders {
             }
         }
 
+        export class TransactionRequests {
+
+            static readonly ACCEPT = 'application/vnd.interoperability.transactionRequests+json;version=1.1';
+
+            static readonly CONTENT_TYPE = 'application/vnd.interoperability.transactionRequests+json;version=1.1';
+
+            /** Payee initiates; source = payee, destination = payer. */
+            static forRequest(traceparent: string | null, payee: string, payer: string): FspiopHeadersMap {
+                return createHeaders(
+                    traceparent,
+                    TransactionRequests.ACCEPT,
+                    TransactionRequests.CONTENT_TYPE,
+                    payee,
+                    payer,
+                );
+            }
+
+            static forResult(traceparent: string | null, payee: string, payer: string): FspiopHeadersMap {
+                return createHeaders(traceparent, null, TransactionRequests.CONTENT_TYPE, payer, payee);
+            }
+        }
+
         export class Participants {
 
             static readonly ACCEPT = 'application/vnd.interoperability.participants+json;version=2.0';
