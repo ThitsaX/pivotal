@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAuditContext} from '@core/audit/activity';
 export class EnrollDfspCertificateCommand {
     constructor(public readonly input: EnrollDfspCertificateCommand.Input) {
     }
@@ -12,6 +13,7 @@ export namespace EnrollDfspCertificateCommand {
             public readonly fspId: string,
             public readonly csrPem: string,
             public readonly note?: string,
+            public readonly audit?: ActivityAuditContext,
         ) {
         }
     }

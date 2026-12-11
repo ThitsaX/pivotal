@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext, ACTIVITY_AUDIT_HUB} from '@core/audit/activity';
 import {
     BadRequestException,
     Body,
@@ -37,6 +38,7 @@ import {
 import {ParticipantRepository} from '@core/participant/domain';
 import {DbTarget} from '@shared/typeorm';
 import {AuthUser} from '../../decorators';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {
     RoleResponseDto,
     UserCreateDto,
@@ -157,10 +159,12 @@ export class UsersAdminController {
     }
 
     @Post()
+    @AuditAction(ActivityAction.UserCreate)
     @RequiresAnyPermission(PermissionKey.ADMIN_USERS_MANAGE, PermissionKey.ADMIN_DFSP_USERS_MANAGE)
     async create(
         @Body() dto: UserCreateDto,
         @AuthUser() claims: AccessTokenClaims | undefined,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<UserWithTempPasswordResponseDto> {
 
         const actorId = UsersAdminController.requireAuthUser(claims);
@@ -172,7 +176,7 @@ export class UsersAdminController {
 
         const output = await this.commandBus.execute<CreateUserCommand, CreateUserCommand.Output>(
             new CreateUserCommand(
-                new CreateUserCommand.Input(actorId, dto.email, dto.roleId, effectiveFspId),
+                new CreateUserCommand.Input(actorId, dto.email, dto.roleId, effectiveFspId, audit),
             ),
         );
 
@@ -183,11 +187,13 @@ export class UsersAdminController {
     }
 
     @Patch(':id')
+    @AuditAction(ActivityAction.UserUpdate)
     @RequiresAnyPermission(PermissionKey.ADMIN_USERS_MANAGE, PermissionKey.ADMIN_DFSP_USERS_MANAGE)
     async update(
         @Param('id') id: string,
         @Body() dto: UserUpdateDto,
         @AuthUser() claims: AccessTokenClaims | undefined,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<UserResponseDto> {
 
         const actorId = UsersAdminController.requireAuthUser(claims);
@@ -202,6 +208,7 @@ export class UsersAdminController {
                     dto.roleId,
                     dto.fspId === undefined ? undefined : UsersAdminController.normalizeFspId(dto.fspId),
                     dto.isActive,
+                    audit,
                 ),
             ),
         );
@@ -210,17 +217,19 @@ export class UsersAdminController {
     }
 
     @Post(':id/reset-password')
+    @AuditAction(ActivityAction.UserPasswordReset)
     @HttpCode(HttpStatus.OK)
     @RequiresAnyPermission(PermissionKey.ADMIN_USERS_MANAGE, PermissionKey.ADMIN_DFSP_USERS_MANAGE)
     async resetPassword(
         @Param('id') id: string,
         @AuthUser() claims: AccessTokenClaims | undefined,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<UserWithTempPasswordResponseDto> {
 
         const actorId = UsersAdminController.requireAuthUser(claims);
 
         const output = await this.commandBus.execute<ResetUserPasswordCommand, ResetUserPasswordCommand.Output>(
-            new ResetUserPasswordCommand(new ResetUserPasswordCommand.Input(id, actorId)),
+            new ResetUserPasswordCommand(new ResetUserPasswordCommand.Input(id, actorId, audit)),
         );
 
         return new UserWithTempPasswordResponseDto(
@@ -230,17 +239,19 @@ export class UsersAdminController {
     }
 
     @Delete(':id')
+    @AuditAction(ActivityAction.UserDeactivate)
     @HttpCode(HttpStatus.OK)
     @RequiresAnyPermission(PermissionKey.ADMIN_USERS_MANAGE, PermissionKey.ADMIN_DFSP_USERS_MANAGE)
     async deactivate(
         @Param('id') id: string,
         @AuthUser() claims: AccessTokenClaims | undefined,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<UserResponseDto> {
 
         const actorId = UsersAdminController.requireAuthUser(claims);
 
         const output = await this.commandBus.execute<DeactivateUserCommand, DeactivateUserCommand.Output>(
-            new DeactivateUserCommand(new DeactivateUserCommand.Input(id, actorId)),
+            new DeactivateUserCommand(new DeactivateUserCommand.Input(id, actorId, audit)),
         );
 
         return UsersAdminController.toUserResponse(output.user, output.role);
@@ -319,7 +330,7 @@ export class UsersAdminController {
 
         const participant = await this.participantRepository.findByName(normalizedFspId, DbTarget.Write);
 
-        if (participant == null) {
+        if (participant == null || normalizedFspId === ACTIVITY_AUDIT_HUB) {
             throw new BadRequestException(adminError(AdminErrorCode.USER_FSP_ID_NOT_FOUND));
         }
     }

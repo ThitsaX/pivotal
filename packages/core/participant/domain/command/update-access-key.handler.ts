@@ -4,6 +4,7 @@ import {Inject} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
 import {PivotalException} from '@shared/foundation/exception/pivotal-exception';
 import {PublicKey} from '@shared/security';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {DbTarget} from '@shared/typeorm';
 import {ParticipantRepository} from '../repository';
 import {UpdateAccessKeyCommand} from './update-access-key.command';
@@ -17,6 +18,7 @@ export class UpdateAccessKeyHandler
     constructor(
         @Inject(ParticipantRepository)
         private readonly repository: ParticipantRepository,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
@@ -33,17 +35,26 @@ export class UpdateAccessKeyHandler
 
         UpdateAccessKeyHandler.assertValidAccessPublicKey(accessPublicKey);
 
-        const participant = await this.repository.findByName(name, DbTarget.Write);
+        const audit = command.input.audit ?? new ActivityAuditContext(ActivityAction.AccessKeyUpdate);
+        return this.auditWriter.transaction(audit, async (manager) => {
+            const participant = await this.repository.findByName(name, DbTarget.Write, manager, 'pessimistic_write');
 
-        if (participant == null) {
-            throw new PivotalException('PARTICIPANT_NOT_FOUND', `Participant not found for name: ${name}`);
-        }
+            if (participant == null) {
+                throw new PivotalException('PARTICIPANT_NOT_FOUND', `Participant not found for name: ${name}`);
+            }
 
-        participant.accessPublicKey = accessPublicKey;
+            audit.target(participant.id, participant.name);
+            const changed = participant.accessPublicKey !== accessPublicKey;
+            participant.accessPublicKey = accessPublicKey;
 
-        const saved = await this.repository.save(participant);
+            const saved = await this.repository.save(participant, manager);
+            await this.auditWriter.insert(audit, {
+                outcome: 'SUCCESS',
+                changes: {before: {}, after: {}, redactedFields: changed ? ['accessPublicKey'] : []},
+            }, manager);
 
-        return new UpdateAccessKeyCommand.Output(saved.id);
+            return new UpdateAccessKeyCommand.Output(saved.id);
+        });
     }
 
     private static assertValidAccessPublicKey(accessPublicKey: string): void {

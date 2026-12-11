@@ -14,6 +14,7 @@ import {menuStore, type MenuGroup, type MenuItem} from '../stores/menu.store';
 import PermissionsAdminPage from './admin/PermissionsPage.vue';
 import RolesAdminPage from './admin/RolesPage.vue';
 import UsersAdminPage from './admin/UsersPage.vue';
+import ActivityAuditPage from './audit/ActivityAuditPage.vue';
 import TransactionsPage from './audit/TransactionsPage.vue';
 import DashboardPage from './DashboardPage.vue';
 import HubAddCurrencyPage from './hub/HubAddCurrencyPage.vue';
@@ -74,6 +75,7 @@ const pageComponentByKey: Record<ViewKey, Component> = {
     'participant-register-endpoint': ParticipantRegisterEndpointPage,
     'participant-certificates': ParticipantCertificatesPage,
     transactions: TransactionsPage,
+    'activity-audit': ActivityAuditPage,
     'admin-users': UsersAdminPage,
     'admin-roles': RolesAdminPage,
     'admin-permissions': PermissionsAdminPage,

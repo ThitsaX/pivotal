@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException} from '@nestjs/common';
@@ -95,6 +96,7 @@ describe('CreateTransactionReportHandler', () => {
             repository,
             reportTransactionRepository([]),
             new ReportDownloadSettings(),
+            auditWriterStub,
         );
 
         const output = await handler.execute(new CreateTransactionReportCommand(
@@ -140,6 +142,7 @@ describe('CreateTransactionReportHandler', () => {
             repository,
             reportTransactionRepository([]),
             new ReportDownloadSettings(),
+            auditWriterStub,
         );
 
         const output = await handler.execute(new CreateTransactionReportCommand(
@@ -159,6 +162,7 @@ describe('CreateTransactionReportHandler', () => {
             {} as ReportDownloadRepository,
             reportTransactionRepository([]),
             new ReportDownloadSettings(),
+            auditWriterStub,
         );
 
         await assert.rejects(
@@ -189,6 +193,7 @@ describe('CreateTransactionReportHandler', () => {
                 500000,
                 20,
             ),
+            auditWriterStub,
         );
 
         await assert.rejects(

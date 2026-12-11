@@ -27,7 +27,7 @@ export class HttpLoggerInterceptor {
     ]);
 
 
-    constructor(context = HttpLoggerInterceptor.name) {
+    constructor(context = HttpLoggerInterceptor.name, private readonly includePayload = true) {
         this.logger = new Logger(context);
     }
 
@@ -38,6 +38,10 @@ export class HttpLoggerInterceptor {
                 startedAt: Date.now(),
             };
 
+            if (!this.includePayload) {
+                this.logger.log(`[REQ] ${HttpLoggerInterceptor.resolveMethod(requestConfig)}`);
+                return requestConfig;
+            }
             this.logger.log(
                 `[REQ] ${HttpLoggerInterceptor.resolveMethod(requestConfig)} `
                 + `${HttpLoggerInterceptor.resolveUrl(requestConfig)} `
@@ -54,6 +58,10 @@ export class HttpLoggerInterceptor {
             const requestConfig = response.config as AxiosRequestConfigWithMetadata;
             const durationMs = HttpLoggerInterceptor.resolveDurationMs(requestConfig);
 
+            if (!this.includePayload) {
+                this.logger.log(`[RES] ${response.status} ${HttpLoggerInterceptor.resolveMethod(requestConfig)} durationMs=${durationMs}`);
+                return response;
+            }
             this.logger.log(
                 `[RES] ${response.status} ${HttpLoggerInterceptor.resolveMethod(requestConfig)} `
                 + `${HttpLoggerInterceptor.resolveUrl(requestConfig)} `
@@ -72,6 +80,10 @@ export class HttpLoggerInterceptor {
             const durationMs = HttpLoggerInterceptor.resolveDurationMs(requestConfig);
             const status = axiosError?.response?.status ?? 'NO_STATUS';
 
+            if (!this.includePayload) {
+                this.logger.error(`[ERR] ${status} ${HttpLoggerInterceptor.resolveMethod(requestConfig)} durationMs=${durationMs}`);
+                throw error;
+            }
             this.logger.error(
                 `[ERR] ${status} ${HttpLoggerInterceptor.resolveMethod(requestConfig)} `
                 + `${HttpLoggerInterceptor.resolveUrl(requestConfig)} `

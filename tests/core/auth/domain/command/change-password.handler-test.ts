@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException, UnauthorizedException} from '@nestjs/common';
@@ -72,6 +73,7 @@ describe('ChangePasswordHandler', () => {
             makeUserRepository(makeUser(), calls),
             makeRefreshTokenRepository(calls),
             makePasswordService(true, false),
+            auditWriterStub,
         );
 
         const output = await handler.execute(new ChangePasswordCommand(
@@ -91,6 +93,7 @@ describe('ChangePasswordHandler', () => {
             makeUserRepository(null, calls),
             makeRefreshTokenRepository(calls),
             makePasswordService(true, false),
+            auditWriterStub,
         );
 
         await assert.rejects(
@@ -112,6 +115,7 @@ describe('ChangePasswordHandler', () => {
             makeUserRepository(makeUser(), calls),
             makeRefreshTokenRepository(calls),
             makePasswordService(false, false),
+            auditWriterStub,
         );
 
         await assert.rejects(
@@ -132,6 +136,7 @@ describe('ChangePasswordHandler', () => {
             makeUserRepository(makeUser(), calls),
             makeRefreshTokenRepository(calls),
             makePasswordService(true, true),
+            auditWriterStub,
         );
 
         await assert.rejects(

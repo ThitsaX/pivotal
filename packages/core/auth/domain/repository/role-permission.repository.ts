@@ -3,7 +3,7 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DbTarget} from '@shared/typeorm';
-import {Repository} from 'typeorm';
+import {EntityManager, Repository} from 'typeorm';
 import {RolePermission} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
@@ -26,9 +26,9 @@ export class RolePermissionRepository {
         return this.getRepository(target).find({where: {roleId}});
     }
 
-    async findPermissionKeysByRoleId(roleId: string, target: DbTarget = DbTarget.Read): Promise<string[]> {
+    async findPermissionKeysByRoleId(roleId: string, target: DbTarget = DbTarget.Read, manager?: EntityManager): Promise<string[]> {
 
-        const rows = await this.getRepository(target)
+        const rows = await this.getRepository(target, manager)
                                .createQueryBuilder('rp')
                                .innerJoin('permissions', 'p', 'p.id = rp.permission_id')
                                .select('p.key_name', 'keyName')
@@ -42,8 +42,8 @@ export class RolePermissionRepository {
         return this.getRepository(target).count({where: {roleId}});
     }
 
-    async replaceForRole(roleId: string, permissionIds: string[]): Promise<void> {
-        await this.writeRepository.manager.transaction(async (em) => {
+    async replaceForRole(roleId: string, permissionIds: string[], manager?: EntityManager): Promise<void> {
+        const replace = async (em: EntityManager): Promise<void> => {
             await em.delete(RolePermission, {roleId});
             if (permissionIds.length > 0) {
                 const rows = permissionIds.map((permissionId) => {
@@ -53,14 +53,22 @@ export class RolePermissionRepository {
                 });
                 await em.insert(RolePermission, rows);
             }
-        });
+        };
+        if (manager != null) {
+            await replace(manager);
+        } else {
+            await this.writeRepository.manager.transaction(replace);
+        }
     }
 
     async count(target: DbTarget = DbTarget.Read): Promise<number> {
         return this.getRepository(target).count();
     }
 
-    private getRepository(target: DbTarget): Repository<RolePermission> {
+    private getRepository(target: DbTarget, manager?: EntityManager): Repository<RolePermission> {
+        if (manager != null) {
+            return manager.getRepository(RolePermission);
+        }
 
         if (target === DbTarget.Write) {
             return this.writeRepository;

@@ -1,3 +1,4 @@
+import {withMockTransaction} from '../../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import * as forge from 'node-forge';
@@ -99,6 +100,10 @@ class AuthorityCa extends FakeCa {
 class FakeCertRepository {
 
     readonly saved: ParticipantCert[] = [];
+
+    withEnrollmentLock(_fspId: string, work: Parameters<typeof withMockTransaction<unknown>>[0]): Promise<unknown> {
+        return withMockTransaction(work);
+    }
 
     private usable: ParticipantCert[] = [];
 
