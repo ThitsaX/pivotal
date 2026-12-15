@@ -74,7 +74,7 @@ function waitingAttempt(): RequestToPayAttempt {
     attempt.id = '20';
     attempt.requestToPayId = '10';
     attempt.homeTransactionId = 'home-1';
-    attempt.quoteId = 'quote-1';
+    attempt.quoteId = 'transfer-1';
     attempt.transferId = 'transfer-1';
     attempt.state = RequestToPayAttemptState.WaitingForQuoteAcceptance;
     attempt.transferState = null;
@@ -104,7 +104,7 @@ function cache(): RequestToPayTransferCache {
     const value = new RequestToPayTransferCache();
     value.transactionRequestId = 'tr-1';
     value.transferId = 'transfer-1';
-    value.quoteId = 'quote-1';
+    value.quoteId = 'transfer-1';
     value.homeTransactionId = 'home-1';
     value.payerFsp = 'wallet1';
     value.payeeFsp = 'wallet2';

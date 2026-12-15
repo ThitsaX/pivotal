@@ -137,8 +137,10 @@ export class PostRequestToPayTransferHandler
             );
         }
 
+        // Same ULID for quoteId + transferId (send-money pattern). Audit correlationId
+        // uses transferId. transactionRequestId stays the create-time TR id.
         const transferId = Ulid.generate();
-        const quoteId = Ulid.generate();
+        const quoteId = transferId;
         const now = new Date();
         const attempt = PostRequestToPayTransferHandler.toNewAttempt(
             entity.id,
@@ -149,8 +151,6 @@ export class PostRequestToPayTransferHandler
         );
         await this.attemptRepository.save(attempt);
 
-        // transactionId = transferId so quote + transfer audit rows share one correlationId
-        // (same pattern as send-money). transactionRequestId still carries the TR id.
         const quoteRequest = PostRequestToPayTransferHandler.toQuotesPostRequest(
             entity,
             quoteId,

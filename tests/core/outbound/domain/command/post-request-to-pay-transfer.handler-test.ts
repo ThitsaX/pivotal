@@ -146,7 +146,7 @@ function createHandler() {
 }
 
 describe('PostRequestToPayTransferHandler', () => {
-    it('quotes with transferId as transactionId, REQUEST_TO_PAY subScenario, and audits Quotes', async () => {
+    it('quotes with quoteId = transferId, REQUEST_TO_PAY subScenario, and audits Quotes', async () => {
         const fixture = createHandler();
         const request = new RequestToPayTransferRequest();
         request.transactionRequestId = 'tr-1';
@@ -161,7 +161,9 @@ describe('PostRequestToPayTransferHandler', () => {
         assert.equal(output.response.currentState, RequestToPayAttemptState.WaitingForQuoteAcceptance);
         assert.ok(fixture.postedQuote);
         assert.equal(fixture.postedQuote.transactionRequestId, 'tr-1');
+        assert.equal(fixture.postedQuote.quoteId, output.response.transferId);
         assert.equal(fixture.postedQuote.transactionId, output.response.transferId);
+        assert.notEqual(fixture.postedQuote.transactionRequestId, output.response.transferId);
         assert.equal(fixture.postedQuote.transactionType.scenario, TransactionScenario.Payment);
         assert.equal(fixture.postedQuote.transactionType.subScenario, 'REQUEST_TO_PAY');
         assert.equal(fixture.postedQuote.transactionType.initiator, TransactionInitiator.Payee);
@@ -182,6 +184,9 @@ describe('PostRequestToPayTransferHandler', () => {
 
         const lastAttempt = fixture.savedAttempts.at(-1);
         assert.equal(lastAttempt?.state, RequestToPayAttemptState.WaitingForQuoteAcceptance);
+        assert.equal(lastAttempt?.quoteId, lastAttempt?.transferId);
         assert.ok(fixture.cached);
+        const cached = fixture.cached as {quoteId?: string; transferId?: string};
+        assert.equal(cached.quoteId, cached.transferId);
     });
 });
