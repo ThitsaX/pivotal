@@ -274,7 +274,10 @@ describe('MOJ-1319 request-to-pay integration loop', () => {
         const bus = new InMemoryFspiopBus();
         const repository = new InMemoryRequestToPayRepository();
 
-        const errorHandler = new HandlePutTransactionRequestsErrorHandler(bus as never);
+        const errorHandler = new HandlePutTransactionRequestsErrorHandler(
+            bus as never,
+            repository as never,
+        );
         const postHandler = new PostRequestToPayHandler(
             {
                 settings: {
