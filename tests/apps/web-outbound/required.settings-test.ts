@@ -27,6 +27,22 @@ function settings(overrides: Record<string, string | undefined> = {}): WebOutbou
     return new WebOutboundSettings(new ConfigService({...BASE_ENV, ...overrides}));
 }
 
+describe('WebOutboundSettings participant group visibility', () => {
+    const valid = {
+        PARTICIPANT_GROUPS: 'fut:qaTestDfsp1,qaTestDfsp2;cug:testing123',
+        PARTICIPANT_GROUP_DEFAULT: 'live',
+        PARTICIPANT_GROUP_VISIBILITY: 'fut:live,cug,fut;cug:live,cug',
+    };
+    const list = [{fspId: 'DemoDFSP1'}, {fspId: 'qaTestDfsp1'}, {fspId: 'testing123'}];
+
+    it('reads the configured groups and visibility', () => {
+        const policy = settings(valid).participantGroupVisibility();
+        assert.deepEqual(policy.filter(list), [list[0]]);
+        assert.deepEqual(policy.filter(list, 'qaTestDfsp1'), list);
+        assert.deepEqual(policy.filter(list, 'testing123'), [list[0], list[2]]);
+    });
+});
+
 describe('WebOutboundSettings payer fee validation', () => {
     it('disables mandatory payer fees by default', () => {
         const outboundSettings = settings().outboundSettings();
@@ -256,5 +272,38 @@ describe('WebOutboundSettings key provider', () => {
             settings({FSPIOP_USE_JWS: 'true', KEY_PROVIDER: 'pkcs11', HSM_CRED_PATH: 'pivotal/hsmcred/web-outbound'})
                 .keyProvider(),
             'pkcs11');
+    });
+});
+
+describe('WebOutboundSettings test accept-quote delay', () => {
+    it('is off when unset', () => {
+        assert.equal(settings().testAcceptQuoteDelay().enabled, false);
+    });
+
+    it('reads the delay and the participant list', () => {
+        const delay = settings({
+            TEST_ACCEPT_QUOTE_DELAY_MS: '30000',
+            TEST_ACCEPT_QUOTE_DELAY_PARTICIPANTS: 'dfsp1, DFSP2',
+        }).testAcceptQuoteDelay();
+
+        assert.equal(delay.enabled, true);
+        assert.equal(delay.delayMs, 30000);
+        assert.deepEqual(delay.participantList, ['dfsp1', 'dfsp2']);
+    });
+
+    it('stays off with a delay but no participants', () => {
+        assert.equal(settings({TEST_ACCEPT_QUOTE_DELAY_MS: '30000'}).testAcceptQuoteDelay().enabled, false);
+    });
+
+    it('fails startup on a malformed delay instead of reading it as off', () => {
+        assert.throws(
+            () => settings({TEST_ACCEPT_QUOTE_DELAY_MS: '30s'}).testAcceptQuoteDelay(),
+            /Invalid environment variable TEST_ACCEPT_QUOTE_DELAY_MS/);
+    });
+
+    it('fails startup on a delay above the cap', () => {
+        assert.throws(
+            () => settings({TEST_ACCEPT_QUOTE_DELAY_MS: '300000'}).testAcceptQuoteDelay(),
+            /Invalid environment variable TEST_ACCEPT_QUOTE_DELAY_MS: must not exceed 120000 ms/);
     });
 });

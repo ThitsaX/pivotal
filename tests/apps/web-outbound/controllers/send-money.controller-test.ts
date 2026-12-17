@@ -15,6 +15,7 @@ import { AmountTypeConstraint } from '../../../../packages/shared/fspiop';
 import { useContainer } from 'class-validator';
 import { HasPayeeFspIdConstraint } from '../../../../packages/core/outbound/domain/component/has-payee-fsp-id.constraint';
 import { ToIdTypeSubScenarioConstraint } from '../../../../packages/core/outbound/domain/component/to-id-type-subscenario.constraint';
+import { AcceptQuoteTestDelay } from '../../../../packages/apps/web-outbound/component/accept-quote-test-delay';
 
 
 async function validateRequest(body: Record<string, unknown>): Promise<{
@@ -610,6 +611,72 @@ describe('SendMoneyRequest', () => {
         assert.ok(messages(errors).includes('merchantClassificationCode must not exceed 4 characters'));
     });
 
+    for (const subScenario of ['GOVERNMENT_TO_PERSON', 'BUSINESS_TO_GOVERNMENT', 'SOME_NEW_SCENARIO']) {
+        for (const amountType of ['SEND', 'RECEIVE']) {
+            it(`accepts ${amountType} for ${subScenario} without an explicit amountType rule`, async () => {
+                const body = sendMoneyBody('wallet1', 'wallet2');
+                body.subScenario = subScenario;
+                body.amountType = amountType;
+
+                const {errors} = await validateSendMoneyRequest(body, true);
+
+                assert.deepEqual(errors, []);
+            });
+        }
+    }
+
+    for (const [subScenario, amountType] of [
+        ['PERSON_TO_PERSON', 'RECEIVE'],
+        ['PERSON_TO_BUSINESS', 'SEND'],
+    ]) {
+        it(`preserves the explicit ${subScenario} rule allowing ${amountType}`, async () => {
+            const body = sendMoneyBody('wallet1', 'wallet2');
+            body.subScenario = subScenario;
+            body.amountType = amountType;
+
+            const {errors} = await validateSendMoneyRequest(body, true);
+
+            assert.deepEqual(errors, []);
+        });
+    }
+
+    it('still rejects invalid or missing amountType when no scenario-specific rule exists', async () => {
+        for (const subScenario of ['GOVERNMENT_TO_PERSON', 'BUSINESS_TO_GOVERNMENT', 'SOME_NEW_SCENARIO']) {
+            for (const amountType of ['INVALID', 'send', '', undefined]) {
+                const body = sendMoneyBody('wallet1', 'wallet2');
+                body.subScenario = subScenario;
+                if (amountType === undefined) {
+                    delete body.amountType;
+                } else {
+                    body.amountType = amountType;
+                }
+
+                const {errors} = await validateSendMoneyRequest(body, true);
+                const constraints = errors.find(error => error.property === 'amountType')?.constraints;
+
+                assert.ok(constraints?.isEnum, `${subScenario}: ${amountType}`);
+                if (amountType === undefined) {
+                    assert.ok(constraints?.isDefined);
+                }
+            }
+        }
+    });
+
+    it('still requires a non-empty subScenario', async () => {
+        for (const subScenario of ['', undefined]) {
+            const body = sendMoneyBody('wallet1', 'wallet2');
+            if (subScenario === undefined) {
+                delete body.subScenario;
+            } else {
+                body.subScenario = subScenario;
+            }
+
+            const {errors} = await validateSendMoneyRequest(body, true);
+
+            assert.ok(errors.find(error => error.property === 'subScenario')?.constraints?.isNotEmpty);
+        }
+    });
+
     it('rejects SEND amountType if subScenario is PERSON_TO_PERSON', async () => {
         process.env["STRICT_AMOUNT_TYPE"] = 'true';
         const body = sendMoneyBody('wallet1', 'wallet2');
@@ -889,5 +956,52 @@ describe('SendMoneyController', () => {
         assert.deepEqual(observed[0], {idValue: '2769100001', transferId: undefined});
         assert.equal(observed[1]?.idValue, undefined);
         assert.match(observed[1]?.transferId ?? '', /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+    });
+});
+
+describe('SendMoneyController test accept-quote delay', () => {
+    function controllerWith(
+        payerFsp: string,
+        participants: string[],
+    ): {controller: SendMoneyController; slept: number[]; order: string[]} {
+        const slept: number[] = [];
+        const order: string[] = [];
+        const bus = {
+            async execute(): Promise<unknown> {
+                order.push('handler');
+                return {response: {transferId: 'transfer-1', from: {fspId: payerFsp}}};
+            },
+        };
+        const delay = new AcceptQuoteTestDelay(30000, participants, async (ms) => {
+            order.push('sleep');
+            slept.push(ms);
+        });
+
+        return {controller: new SendMoneyController(bus as never, delay), slept, order};
+    }
+
+    it('holds the accept-quote response for a listed payer, after the transfer has run', async () => {
+        const {controller, slept, order} = controllerWith('dfsp1', ['dfsp1']);
+
+        await controller.put('dfsp1', 'transfer-1', {acceptQuote: true} as never);
+
+        assert.deepEqual(slept, [30000]);
+        assert.deepEqual(order, ['handler', 'sleep']);
+    });
+
+    it('does not hold the response for a payer that is not listed', async () => {
+        const {controller, slept} = controllerWith('dfsp2', ['dfsp1']);
+
+        await controller.put('dfsp2', 'transfer-1', {acceptQuote: true} as never);
+
+        assert.deepEqual(slept, []);
+    });
+
+    it('never holds the accept-party response', async () => {
+        const {controller, slept} = controllerWith('dfsp1', ['dfsp1']);
+
+        await controller.put('dfsp1', 'transfer-1', {acceptParty: true, amount: '10'} as never);
+
+        assert.deepEqual(slept, []);
     });
 });

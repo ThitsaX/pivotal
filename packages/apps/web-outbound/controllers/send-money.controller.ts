@@ -8,6 +8,7 @@ import { MdcContext } from '@shared/foundation';
 import { Extension, ExtensionList, FspiopErrors, FspiopException, FspiopHeaders, FspiopMoney, IsFspiopAmount, } from '@shared/fspiop';
 import { Ulid } from "@shared/ulid";
 import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { AcceptQuoteTestDelay } from '../component/accept-quote-test-delay';
 
 export class PutSendMoneyRequest {
     @IsOptional()
@@ -45,6 +46,8 @@ export class SendMoneyController {
     constructor(
         @Inject(CommandBus)
         private readonly commandBus: CommandBus,
+        @Inject(AcceptQuoteTestDelay)
+        private readonly acceptQuoteTestDelay: AcceptQuoteTestDelay = AcceptQuoteTestDelay.disabled(),
     ) {
     }
 
@@ -169,6 +172,19 @@ export class SendMoneyController {
                 this.logger.log(
                     `Put SendMoney Accept Quote Response for TransferId ${transferId} : ${JSON.stringify(output)}`,
                 );
+
+                // The cached payer, not the header: the handler cannot send a transfer without it,
+                // and has already refused any fspiop-source that may not act for it.
+                const payerFsp = output.response.from?.fspId;
+
+                if (this.acceptQuoteTestDelay.appliesTo(payerFsp)) {
+                    this.logger.warn(
+                        `TEST delay: holding Accept Quote response for TransferId ${transferId} `
+                        + `(payer ${payerFsp}) for ${this.acceptQuoteTestDelay.delayMs} ms.`,
+                    );
+                    await this.acceptQuoteTestDelay.apply(payerFsp);
+                }
+
                 return output.response;
             }
 

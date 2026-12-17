@@ -345,6 +345,12 @@ webOutbound:
     # VAULT_ROLE: web-outbound
     # VAULT_KV_MOUNT: secret
     # VAULT_JWS_KEY_PATH_PREFIX: pivotal/jwskey
+    #
+    # DFSP list visibility by participant group. Leave unset to return the full list to every
+    # caller. See docs/operations/dfsp-list-visibility.md.
+    # PARTICIPANT_GROUPS: "fut:dfspA,dfspB"          # group:member,member;group:member...
+    # PARTICIPANT_GROUP_DEFAULT: "live"              # required with PARTICIPANT_GROUPS
+    # PARTICIPANT_GROUP_VISIBILITY: "fut:fut,live"   # optional; a group without a rule sees only itself
   # volumeMounts:
   #   - {name: hub-client-tls, mountPath: /etc/pivotal/hub-client-tls, readOnly: true}
   #   - {name: hub-ca, mountPath: /etc/pivotal/hub-ca, readOnly: true}
@@ -553,6 +559,11 @@ hsmTools:
   vaultAddress: ""
   # ConfigMap holding the cluster's certificate under the key customerCA.crt.
   customerCaConfigMap: cloudhsm-customer-ca
+  # Prefix for the crypto users provision-hsm-tenant.sh creates and shares with. Tenants become
+  # <prefix><fspId> and keys are shared with <prefix>web_outbound. Give each environment on a
+  # shared HSM cluster its own prefix, for example cu_prod_, or one environment's tenant keys
+  # are shared with another environment's web-outbound.
+  cryptoUserPrefix: cu_
   resources: {}
 
 connectors: []

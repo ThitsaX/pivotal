@@ -9,13 +9,21 @@ import { KeyProvider, VaultAuthMethod, VaultSettings } from '@shared/vault';
 import { Pkcs11Settings } from '@shared/pkcs11';
 import { FspiopAccessTokenProvider, FspiopAxiosParams, FspiopSettings } from '@shared/fspiop';
 import type { WebOutboundModule } from './web-outbound.module';
-import { JwtPolicy } from './component';
+import { AcceptQuoteTestDelay, JwtPolicy, ParticipantGroupVisibility } from './component';
 
 export class WebOutboundSettings
     implements WebOutboundModule.RequiredSettings {
 
     constructor(private readonly configService: ConfigService = new ConfigService()) {
 
+    }
+
+    participantGroupVisibility(): ParticipantGroupVisibility {
+        return ParticipantGroupVisibility.fromConfig(
+            this.readOptionalString('PARTICIPANT_GROUPS'),
+            this.readOptionalString('PARTICIPANT_GROUP_DEFAULT'),
+            this.readOptionalString('PARTICIPANT_GROUP_VISIBILITY'),
+        );
     }
 
     natsUrl(): string {
@@ -143,6 +151,26 @@ export class WebOutboundSettings
      */
     dfspFacingMutualTlsMandatory(): boolean {
         return this.readOptionalBoolean('DFSP_FACING_MTLS_MANDATORY') ?? false;
+    }
+
+    /**
+     * Test-only accept-quote response delay. Off by default; a malformed or out-of-range delay
+     * fails startup rather than being read as "off", so a test run never silently has no delay.
+     */
+    testAcceptQuoteDelay(): AcceptQuoteTestDelay {
+        const delayMs = this.readNonNegativeInteger('TEST_ACCEPT_QUOTE_DELAY_MS') ?? 0;
+
+        if (delayMs > AcceptQuoteTestDelay.MAX_DELAY_MS) {
+            throw new Error(
+                'Invalid environment variable TEST_ACCEPT_QUOTE_DELAY_MS: must not exceed '
+                + `${AcceptQuoteTestDelay.MAX_DELAY_MS} ms.`);
+        }
+
+        return new AcceptQuoteTestDelay(
+            delayMs,
+            AcceptQuoteTestDelay.parseParticipants(
+                this.configService.get<string>('TEST_ACCEPT_QUOTE_DELAY_PARTICIPANTS')),
+        );
     }
 
     centralLedgerUrl(): string {

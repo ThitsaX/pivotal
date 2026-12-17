@@ -5,8 +5,8 @@ import {MdcContext} from '../../../../packages/shared/foundation';
 import {
     formatRequestBodyLog,
     formatRequestHeadersLog,
-    RequestLogMiddleware,
-} from '../../../../packages/apps/web-outbound/component';
+} from '../../../../packages/apps/web-outbound/component/request-log';
+import {RequestLogMiddleware} from '../../../../packages/apps/web-outbound/component/request-log.middleware';
 
 interface CapturedLog {
     line: string;
@@ -43,27 +43,37 @@ describe('Request log', () => {
         assert.match(line, /"fspiop-source":"wallet1"/);
     });
 
-    it('shows whether Bearer was supplied without logging credentials', () => {
-        const bearer = formatRequestHeadersLog('GET', '/secured/rates', {
-            authorization: 'bearer secret-token',
+    it('logs the complete JWS authorization value without redaction', () => {
+        const protectedHeader = Buffer.from(JSON.stringify({
+            alg: 'RS256',
+            'FSPIOP-Source': 'payer-fsp',
+        })).toString('base64url');
+        const payload = Buffer.from(JSON.stringify({
+            amount: '100',
+            password: 'payload-secret',
+        })).toString('base64url');
+        const authorization = `${protectedHeader}.${payload}.signature-value`;
+        const bearerLine = formatRequestHeadersLog('GET', '/secured/rates', {
+            authorization: `Bearer ${authorization}`,
             cookie: 'session-secret',
             'x-api-key': 'api-secret',
             'x-access-token': 'access-secret',
         });
-        const raw = formatRequestHeadersLog('GET', '/secured/rates', {
-            authorization: 'raw-secret-token',
+        const rawLine = formatRequestHeadersLog('GET', '/secured/rates', {
+            authorization,
         });
+        const bearer = JSON.parse(bearerLine.replace(/^Request headers: /, '')) as {
+            headers: Record<string, unknown>;
+        };
+        const raw = JSON.parse(rawLine.replace(/^Request headers: /, '')) as {
+            headers: Record<string, unknown>;
+        };
 
-        assert.match(bearer, /"authorization":"Bearer \[redacted\]"/);
-        assert.match(raw, /"authorization":"\[redacted\]"/);
-        assert.match(bearer, /"cookie":"\[redacted\]"/);
-        assert.match(bearer, /"x-api-key":"\[redacted\]"/);
-        assert.match(bearer, /"x-access-token":"\[redacted\]"/);
-        assert.equal(bearer.includes('secret-token'), false);
-        assert.equal(bearer.includes('session-secret'), false);
-        assert.equal(bearer.includes('api-secret'), false);
-        assert.equal(bearer.includes('access-secret'), false);
-        assert.equal(raw.includes('raw-secret-token'), false);
+        assert.equal(bearer.headers.authorization, `Bearer ${authorization}`);
+        assert.equal(raw.headers.authorization, authorization);
+        assert.equal(bearer.headers.cookie, '[redacted]');
+        assert.equal(bearer.headers['x-api-key'], '[redacted]');
+        assert.equal(bearer.headers['x-access-token'], '[redacted]');
     });
 
     it('uses route-specific request body formats', () => {
