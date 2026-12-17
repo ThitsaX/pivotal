@@ -2,9 +2,11 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {Inject, Optional} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {PivotalException} from '@shared/foundation/exception/pivotal-exception';
 import {DbTarget} from '@shared/typeorm';
 import {DfspCertificateIssuer} from '../component/cert';
+import {ParticipantCertStatusCode} from '../model/participant-cert-status.model';
 import {ParticipantErrorCode, participantError} from '../error/participant-errors';
 import {ParticipantRepository} from '../repository';
 import {EnrollDfspCertificateCommand} from './enroll-dfsp-certificate.command';
@@ -18,12 +20,14 @@ export class EnrollDfspCertificateHandler
         private readonly issuer: DfspCertificateIssuer | null,
         @Inject(ParticipantRepository)
         private readonly participants: ParticipantRepository,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
     async execute(command: EnrollDfspCertificateCommand): Promise<EnrollDfspCertificateCommand.Output> {
 
         const fspId = command.input.fspId.trim();
+        const audit = command.input.audit ?? new ActivityAuditContext(ActivityAction.CertificateEnroll);
 
         if (this.issuer == null) {
             throw new PivotalException(
@@ -42,10 +46,34 @@ export class EnrollDfspCertificateHandler
             throw new PivotalException(error.code, error.message);
         }
 
+        audit.target(null, participant.name);
+        let retired: string[] = [];
         const issued = await this.issuer.issue({
             fspId,
             csrPem: command.input.csrPem.trim(),
             note: command.input.note?.trim(),
+        }, {
+            remoteEffectPossible: () => { audit.remoteEffectPossible = true; },
+            signingFailed: () => { audit.externalErrorCode = ParticipantErrorCode.CERT_ISSUANCE_FAILED; },
+            retired: (ids) => { retired = ids; },
+        });
+
+        audit.target(issued.id, issued.fspId);
+        await this.auditWriter.record(audit, {
+            outcome: 'SUCCESS',
+            changes: {
+                before: {
+                    status: null, fingerprint: null, validFrom: null, validTo: null,
+                    retiredCertificates: retired.map((id) => ({id, status: ParticipantCertStatusCode.ACTIVE})),
+                },
+                after: {
+                    status: issued.status,
+                    fingerprint: issued.fingerprintSha256,
+                    validFrom: issued.validFrom,
+                    validTo: issued.validTo,
+                    retiredCertificates: retired.map((id) => ({id, status: ParticipantCertStatusCode.RETIRING})),
+                },
+            },
         });
 
         return new EnrollDfspCertificateCommand.Output(

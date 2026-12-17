@@ -9,7 +9,7 @@
 - Exposes login, refresh, logout, password change, and current-user APIs.
 - Exposes participant onboarding, endpoint, currency, and signing-key APIs.
 - Exposes participant access-key rotation to replace the public key `web-outbound` uses to verify a DFSP's signed requests (HUB-scoped, never available to DFSP roles or the Hub participant).
-- Exposes Find Transactions, transaction detail, count, and report download APIs.
+- Exposes Activity Audit, Find Transactions, transaction detail, count, and report download APIs.
 - Streams generated report ZIP files to authenticated users through the API; it must not expose direct S3 URLs to the portal.
 
 ## Run Locally
@@ -35,6 +35,7 @@ GET /readyz
 - `/admin/*`: IAM users, roles, menus, and permissions.
 - `/participant/*`: onboarding, endpoints, currencies, participant signing keys, and access-key rotation (`PUT /participant/access-key`).
 - `/hub/*`: Hub currency and signing-key setup.
+- `/audit/activity` and `/audit/activity/:id` provide portal activity history.
 - `/audit/transactions`: Find Transactions, count, and detail.
 - `/audit/transactions/reports`: report request, status, download URL, and download stream.
 
@@ -56,6 +57,28 @@ GET /readyz
 - `AUDIT_MAX_RESULT_ROWS`: Find Transactions search/count cap.
 - `REPORT_DOWNLOAD_WORKER_ENABLED`: keep `false` when a dedicated `report-worker` is running.
 - `REPORT_S3_*`: bucket, region, credentials, endpoint, path-style flag, and key prefix.
+
+## Activity Audit
+
+System Hub and DFSP administrators receive `audit.activity.view` by default. Hub viewers can read all events. DFSP viewers can read approved actions affecting their own FSP, where the actor belongs to that FSP or to the Hub. Role and Hub configuration changes, account lockouts, reports, and FSP reassignments are Hub-only. The editor email reflects the current user record. The organisation fields on the event reflect the time of the action.
+
+The list accepts `from` and `to` in UTC with a maximum span of 31 days. The default is the last 24 hours. Filters include `actionCode`, `outcome`, `resourceType`, `resourceId`, `actorUserId`, `targetFspId`, and `transferId`. The page size defaults to 20 with a maximum of 100. Pass the returned `nextCursor` with the same filters for the next page. Event and editor IDs are strings.
+
+Local mutations and their success events commit together. The API classifies a partial or unconfirmed remote outcome as `UNKNOWN`. Hub and Vault operations have a crash window between the remote change and the audit insert. A confirmed remote result is preserved if the audit insert fails, and the API logs an audit-write error for monitoring. Report URL issuance and serving the file are distinct events. The API records the download after it retrieves the file and before it sends the response.
+
+Before deploying, check that the exact identifier `HUB` is unused as a DFSP ID.
+
+```sql
+SELECT name FROM participant WHERE name COLLATE utf8mb4_0900_bin = 'HUB'
+UNION ALL
+SELECT fsp_id FROM participant_key WHERE fsp_id COLLATE utf8mb4_0900_bin = 'HUB'
+UNION ALL
+SELECT fsp_id FROM users WHERE fsp_id COLLATE utf8mb4_0900_bin = 'HUB';
+```
+
+Use one controlled migrator for audit migration `V1_11` and auth migration `V16` before starting the upgraded replicas. Viewers may need to sign in again to receive the new permission. Retain `activity_audit_events` if rolling back the application.
+
+Run `npm run test:activity-audit` to validate the audit model. Set `AUDIT_TEST_MYSQL_URL` to a disposable MySQL server with permission to create and drop a test schema to include the database tests.
 
 ## Report Download Notes
 

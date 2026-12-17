@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {UnauthorizedException} from '@nestjs/common';
@@ -80,6 +81,7 @@ function makeHandler(state: LoginState): LoginHandler {
         makePasswordService(state),
         {} as TokenService,
         makeSettings(),
+        auditWriterStub,
     );
 }
 

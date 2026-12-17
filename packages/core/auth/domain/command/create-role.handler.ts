@@ -2,6 +2,7 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {BadRequestException, ConflictException, Inject} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {DbTarget} from '@shared/typeorm';
 import {adminError, AdminErrorCode} from '../error';
 import {Role} from '../model';
@@ -14,6 +15,7 @@ export class CreateRoleHandler implements ICommandHandler<CreateRoleCommand, Cre
     constructor(
         @Inject(RoleRepository)
         private readonly roleRepository: RoleRepository,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
@@ -31,22 +33,34 @@ export class CreateRoleHandler implements ICommandHandler<CreateRoleCommand, Cre
             throw new BadRequestException(adminError(AdminErrorCode.ROLE_NAME_REQUIRED));
         }
 
-        const existing = await this.roleRepository.findByCode(code, DbTarget.Write);
+        const audit = command.input.audit ?? new ActivityAuditContext(ActivityAction.RoleCreate);
+        return this.auditWriter.transaction(audit, async (manager) => {
+            const existing = await this.roleRepository.findByCode(code, DbTarget.Write, manager);
 
-        if (existing != null) {
-            throw new ConflictException(adminError(AdminErrorCode.ROLE_CODE_TAKEN));
-        }
+            if (existing != null) {
+                throw new ConflictException(adminError(AdminErrorCode.ROLE_CODE_TAKEN));
+            }
 
-        const existingName = await this.roleRepository.findByName(name, DbTarget.Write);
+            const existingName = await this.roleRepository.findByName(name, DbTarget.Write, manager);
 
-        if (existingName != null) {
-            throw new ConflictException(adminError(AdminErrorCode.ROLE_NAME_TAKEN));
-        }
+            if (existingName != null) {
+                throw new ConflictException(adminError(AdminErrorCode.ROLE_NAME_TAKEN));
+            }
 
-        const role = new Role(code, name, scope, description, false);
-        const saved = await this.roleRepository.save(role);
+            const role = new Role(code, name, scope, description, false);
+            const saved = await this.roleRepository.save(role, manager);
+            audit.target(saved.id);
+            await this.auditWriter.insert(audit, {
+                outcome: 'SUCCESS',
+                changes: {
+                    before: null,
+                    after: {code: saved.code, name: saved.name, scope: saved.scope},
+                    redactedFields: saved.description == null ? [] : ['description'],
+                },
+            }, manager);
 
-        return new CreateRoleCommand.Output(saved);
+            return new CreateRoleCommand.Output(saved);
+        });
     }
 
     private static normalizeCode(code: string): string {

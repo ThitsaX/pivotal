@@ -33,3 +33,8 @@ export const PARTICIPANT_ENDPOINT_TYPES: ReadonlyArray<CentralLedgerEndpointDefi
     {type: 'FSPIOP_CALLBACK_URL_FX_TRANSFER_ERROR', path: '/fxTransfers/{{commitRequestId}}/error'},
     {type: 'FSPIOP_CALLBACK_URL_FX_QUOTES'},
 ];
+
+export function participantEndpointValue(endpoint: string, path = ''): string {
+    const base = endpoint.endsWith('/') ? endpoint.slice(0, -1) : endpoint;
+    return base + path;
+}

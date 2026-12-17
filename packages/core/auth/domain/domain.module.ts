@@ -4,6 +4,7 @@ import {DynamicModule, Module, Provider} from '@nestjs/common';
 import {CqrsModule} from '@nestjs/cqrs';
 import {JwtModule} from '@nestjs/jwt';
 import {TypeOrmModule as NestJsTypeOrmModule} from '@nestjs/typeorm';
+import {ActivityAuditModule} from '@core/audit/activity';
 import {DbTarget, TypeOrmModule} from '@shared/typeorm';
 import {
     ChangePasswordHandler,
@@ -112,6 +113,7 @@ export class AuthDomainModule {
                                            }),
                 NestJsTypeOrmModule.forFeature(Entities, PIVOTAL_DB_WRITE_CONNECTION_NAME),
                 NestJsTypeOrmModule.forFeature(Entities, PIVOTAL_DB_READ_CONNECTION_NAME),
+                ActivityAuditModule,
                 JwtModule.registerAsync({
                                             imports:    asyncOptions.imports ?? [],
                                             inject:     asyncOptions.inject ?? [],

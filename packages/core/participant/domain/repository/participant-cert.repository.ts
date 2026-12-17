@@ -3,7 +3,7 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DbTarget} from '@shared/typeorm';
-import {In, LessThan, Not, Repository} from 'typeorm';
+import {EntityManager, In, LessThan, Not, Repository} from 'typeorm';
 import {ParticipantCert} from '../model';
 import {ParticipantCertStatusCode} from '../model/participant-cert-status.model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
@@ -19,8 +19,8 @@ export class ParticipantCertRepository {
     ) {
     }
 
-    async save(entity: ParticipantCert): Promise<ParticipantCert> {
-        return this.writeRepository.save(entity);
+    async save(entity: ParticipantCert, manager?: EntityManager): Promise<ParticipantCert> {
+        return this.getRepository(DbTarget.Write, manager).save(entity);
     }
 
     /**
@@ -42,14 +42,27 @@ export class ParticipantCertRepository {
         return this.getRepository(target).find({where: {fspId}, order: {issuedAt: 'DESC'}});
     }
 
-    async findById(id: string, target: DbTarget = DbTarget.Read): Promise<ParticipantCert | null> {
-        return this.getRepository(target).findOne({where: {id}});
+    async findById(
+        id: string, target: DbTarget = DbTarget.Read, manager?: EntityManager, lock?: 'pessimistic_write' | 'pessimistic_read',
+    ): Promise<ParticipantCert | null> {
+        return this.getRepository(target, manager).findOne({where: {id}, lock: lock == null ? undefined : {mode: lock}});
     }
 
     /** Everything a tenant can still present, newest first. */
-    async findUsableByFspId(fspId: string, target: DbTarget = DbTarget.Read): Promise<ParticipantCert[]> {
+    async withEnrollmentLock<T>(fspId: string, work: (manager: EntityManager) => Promise<T>): Promise<T> {
+        return this.writeRepository.manager.transaction('READ COMMITTED', async (manager) => {
+            // Lock the participant even if it has no certificate rows yet.
+            await manager.query('SELECT id FROM participant WHERE name = ? FOR UPDATE', [fspId]);
+            return work(manager);
+        });
+    }
 
-        return this.getRepository(target).find({
+    async findUsableByFspId(
+        fspId: string, target: DbTarget = DbTarget.Read, manager?: EntityManager,
+    ): Promise<ParticipantCert[]> {
+
+        return this.getRepository(target, manager).find({
+            lock: manager == null ? undefined : {mode: 'pessimistic_write'},
             where: {
                 fspId,
                 status: In([ParticipantCertStatusCode.ACTIVE, ParticipantCertStatusCode.RETIRING]),
@@ -75,7 +88,10 @@ export class ParticipantCertRepository {
         });
     }
 
-    private getRepository(target: DbTarget): Repository<ParticipantCert> {
+    private getRepository(target: DbTarget, manager?: EntityManager): Repository<ParticipantCert> {
+        if (manager != null) {
+            return manager.getRepository(ParticipantCert);
+        }
 
         if (target === DbTarget.Write) {
             return this.writeRepository;

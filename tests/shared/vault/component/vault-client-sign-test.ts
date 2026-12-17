@@ -86,6 +86,21 @@ describe('VaultClient.signCertificateVerbatim', () => {
         assert.equal(signed.expiration?.getTime(), 1_800_000_000_000);
     });
 
+    it('observes failed signing submissions but skips failures before signing', async () => {
+        const attempts: Array<number | undefined> = [];
+        const http = new RecordingHttp();
+        http.status = 403;
+
+        await assert.rejects(client(http).signCertificateVerbatim(REQUEST, (status) => attempts.push(status)));
+        assert.deepEqual(attempts, [403, 403]);
+
+        const unauthenticated = client(new RecordingHttp());
+        unauthenticated.login = async () => { throw new Error('Could not authenticate'); };
+        const preflightAttempts: Array<number | undefined> = [];
+        await assert.rejects(unauthenticated.signCertificateVerbatim(REQUEST, (status) => preflightAttempts.push(status)));
+        assert.deepEqual(preflightAttempts, []);
+    });
+
     it('should name the missing role when Vault has none', async () => {
         const http = new RecordingHttp();
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {DynamicModule, Module, Provider} from '@nestjs/common';
-import {APP_GUARD} from '@nestjs/core';
+import {APP_FILTER, APP_GUARD} from '@nestjs/core';
+import {ActivityAuditModule} from '@core/audit/activity';
 import {AuditDomainModule, LiveStatsStore} from '@core/audit/domain';
 import {AuthDomainModule} from '@core/auth/domain';
 import {ParticipantDomainModule} from '@core/participant/domain';
@@ -30,6 +31,8 @@ import {
     UpsertEndpointController,
     UsersAdminController,
 } from './controllers';
+import {ActivityAuditExceptionFilter} from './activity-audit/activity-audit-exception.filter';
+import {ActivityAuditController} from './controllers/audit/activity-audit.controller';
 import {AUDIT_MAX_LIMIT} from './controllers/audit/audit.tokens';
 import {JwtAuthGuard, PermissionsGuard} from './guards';
 import {WebPivotalSettings} from './required.settings';
@@ -49,6 +52,7 @@ export class WebPivotalModule {
         return {
             module: WebPivotalModule,
             imports: [
+                ActivityAuditModule,
                 AuditDomainModule.forRootAsync({
                                                    imports: asyncOptions.imports ?? [],
                                                    inject: asyncOptions.inject ?? [],
@@ -67,6 +71,7 @@ export class WebPivotalModule {
                 ...(asyncOptions.imports ?? []),
             ],
             controllers: [
+                ActivityAuditController,
                 AuthController,
                 MeController,
                 HealthController,
@@ -92,6 +97,7 @@ export class WebPivotalModule {
                 PermissionsAdminController,
             ],
             providers: [
+                {provide: APP_FILTER, useClass: ActivityAuditExceptionFilter},
                 JwtAuthGuard,
                 PermissionsGuard,
                 {

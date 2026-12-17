@@ -15,6 +15,7 @@ export const PermissionKey = {
     PARTICIPANT_CERT_REVOKE:         'participant.certificate.revoke',
     AUDIT_TRANSACTIONS_LIST:         'audit.transactions.list',
     AUDIT_TRANSACTIONS_VIEW:         'audit.transactions.view',
+    AUDIT_ACTIVITY_VIEW:             'audit.activity.view',
     AUDIT_DASHBOARD_VIEW:            'audit.dashboard.view',
     ADMIN_USERS_MANAGE:              'admin.users.manage',
     ADMIN_DFSP_USERS_MANAGE:         'admin.dfsp-users.manage',

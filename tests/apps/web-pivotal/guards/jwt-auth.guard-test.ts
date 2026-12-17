@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {ExecutionContext, UnauthorizedException} from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
-import {AccessTokenClaims, IS_PUBLIC_KEY, TokenService, UserRepository} from '../../../../packages/core/auth/domain';
+import {AccessTokenClaims, IS_PUBLIC_KEY, RoleRepository, TokenService, UserRepository} from '../../../../packages/core/auth/domain';
 import {User} from '../../../../packages/core/auth/domain/model';
 import {JwtAuthGuard} from '../../../../packages/apps/web-pivotal/guards/jwt-auth.guard';
 
@@ -16,6 +16,7 @@ function makeContext(request: MockableRequest, isPublic: boolean = false): {
     reflector: Reflector;
 } {
     const reflector = {
+        get: () => undefined,
         getAllAndOverride<T>(key: string): T | undefined {
             if (key === IS_PUBLIC_KEY) {
                 return isPublic as unknown as T;
@@ -88,7 +89,7 @@ describe('JwtAuthGuard', () => {
         const {context, reflector} = makeContext({headers: {}}, true);
         const {repo, calls} = makeUserRepository(null);
 
-        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector, {} as RoleRepository);
 
         assert.equal(await guard.canActivate(context), true);
         assert.equal(calls.findByIdCalls.length, 0);
@@ -99,7 +100,7 @@ describe('JwtAuthGuard', () => {
         const {context, reflector} = makeContext({headers: {}});
         const {repo} = makeUserRepository(null);
 
-        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector, {} as RoleRepository);
 
         await assert.rejects(
             guard.canActivate(context),
@@ -113,7 +114,7 @@ describe('JwtAuthGuard', () => {
         const {context, reflector} = makeContext({headers: {authorization: 'Bearer bad'}});
         const {repo} = makeUserRepository(null);
 
-        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(null), repo, reflector, {} as RoleRepository);
 
         await assert.rejects(
             guard.canActivate(context),
@@ -128,7 +129,7 @@ describe('JwtAuthGuard', () => {
         const claims = makeClaims(1_700_000_000);
         const {repo} = makeUserRepository(null);
 
-        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector, {} as RoleRepository);
 
         await assert.rejects(
             guard.canActivate(context),
@@ -143,7 +144,7 @@ describe('JwtAuthGuard', () => {
         const claims = makeClaims(1_700_000_000);
         const {repo} = makeUserRepository(makeUser({isActive: false}));
 
-        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector, {} as RoleRepository);
 
         await assert.rejects(
             guard.canActivate(context),
@@ -160,7 +161,7 @@ describe('JwtAuthGuard', () => {
         const watermark = new Date(iat * 1000);
         const {repo} = makeUserRepository(makeUser({tokensInvalidatedAt: watermark}));
 
-        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector, {} as RoleRepository);
 
         await assert.rejects(
             guard.canActivate(context),
@@ -178,7 +179,7 @@ describe('JwtAuthGuard', () => {
         const watermark = new Date((iat - 60) * 1000);
         const {repo, calls} = makeUserRepository(makeUser({tokensInvalidatedAt: watermark}));
 
-        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector, {} as RoleRepository);
 
         assert.equal(await guard.canActivate(context), true);
         assert.equal(request.authUser, claims);
@@ -193,7 +194,7 @@ describe('JwtAuthGuard', () => {
         const claims = makeClaims(1_700_000_000);
         const {repo, calls} = makeUserRepository(makeUser());
 
-        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector);
+        const guard = new JwtAuthGuard(makeTokenService(claims), repo, reflector, {} as RoleRepository);
 
         assert.equal(await guard.canActivate(context), true);
         assert.equal(request.authUser, claims);

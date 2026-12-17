@@ -16,32 +16,29 @@ export class PivotalExceptionFilter implements ExceptionFilter {
 
     private readonly logger = new Logger(PivotalExceptionFilter.name);
 
-    catch(exception: unknown, host: ArgumentsHost): void {
+    catch(exception: unknown, host: ArgumentsHost, logDetails = true): void {
         const response = host.switchToHttp().getResponse<Response>();
+        const {status, body} = PivotalExceptionFilter.translate(exception);
 
-        // NestJS HttpException (guards, pipes, manually thrown UnauthorizedException/
-        // NotFoundException/etc.) carries the intended HTTP status and a structured
-        // {code, message} body. Forward both verbatim so callers — notably the SPA's
-        // 401-driven silent refresh / redirect-to-login flow — see the real status.
+        if (!(exception instanceof HttpException) && !(exception instanceof PivotalException)) {
+            if (logDetails) {
+                this.logger.error(body.message, exception instanceof Error ? exception.stack : String(exception));
+            } else {
+                this.logger.error('An audited request failed with an unexpected error.');
+            }
+        }
+
+        response.status(status).json(body);
+    }
+
+    static translate(exception: unknown): {status: number; body: PivotalErrorResponse} {
+        // Guards and validation pipes already supply the intended HTTP status.
         if (exception instanceof HttpException) {
             const status = exception.getStatus();
-            response.status(status).json(PivotalExceptionFilter.toErrorResponseFromHttpException(exception, status));
-            return;
+            return {status, body: PivotalExceptionFilter.toErrorResponseFromHttpException(exception, status)};
         }
-
-        const pivotalException = PivotalException.normalize(exception);
-        const status = PivotalStatusTranslator.toHttpStatus(pivotalException);
-
-        if (!(exception instanceof PivotalException)) {
-            this.logger.error(
-                pivotalException.message,
-                exception instanceof Error ? exception.stack : String(exception),
-            );
-        }
-
-        response
-            .status(status)
-            .json(PivotalExceptionFilter.toErrorResponse(pivotalException));
+        const error = PivotalException.normalize(exception);
+        return {status: PivotalStatusTranslator.toHttpStatus(error), body: PivotalExceptionFilter.toErrorResponse(error)};
     }
 
     private static toErrorResponse(exception: PivotalException): PivotalErrorResponse {

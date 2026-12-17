@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException, ConflictException, NotFoundException} from '@nestjs/common';
@@ -96,7 +97,7 @@ function makeHandler(state: State): ReplaceRolePermissionsHandler {
         },
     } as unknown as UserRepository;
 
-    return new ReplaceRolePermissionsHandler(roleRepo, permRepo, rpRepo, userRepo);
+    return new ReplaceRolePermissionsHandler(roleRepo, permRepo, rpRepo, userRepo, auditWriterStub);
 }
 
 describe('ReplaceRolePermissionsHandler', () => {

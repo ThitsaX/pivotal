@@ -3,6 +3,7 @@
 import {Inject} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
 import {FspiopVerifyMode} from '@shared/fspiop';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {DbTarget} from '@shared/typeorm';
 import {ParticipantKey, ParticipantKeyRole} from '../model';
 import {ParticipantKeyRepository} from '../repository';
@@ -26,35 +27,52 @@ export class AddSigningKeysHandler
     constructor(
         @Inject(ParticipantKeyRepository)
         private readonly repository: ParticipantKeyRepository,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
     async execute(command: AddSigningKeysCommand): Promise<AddSigningKeysCommand.Output> {
 
         const fspId = command.input.name;
-        const existing = await this.repository.findByFspId(fspId, DbTarget.Write);
+        const audit = command.input.audit ?? new ActivityAuditContext(fspId === 'hub' ? ActivityAction.HubSigningKeyUpdate : ActivityAction.FspSigningKeysUpdate);
+        return this.auditWriter.transaction(audit, async (manager) => {
+            const existing = await this.repository.findByFspId(fspId, DbTarget.Write, manager, 'pessimistic_write');
 
-        const entity = existing ?? new ParticipantKey();
+            const changedFields = [];
+            if ((existing?.jwsPublicKey ?? null) !== command.input.jwsPublicKey) {
+                changedFields.push('jwsPublicKey');
+            }
+            if ((existing?.jwsPrivateKey ?? null) !== (command.input.jwsPrivateKey ?? null)) {
+                changedFields.push('jwsPrivateKey');
+            }
 
-        entity.fspId = fspId;
-        entity.jwsPublicKey = command.input.jwsPublicKey;
-        entity.jwsPrivateKey = command.input.jwsPrivateKey ?? null;
+            const entity = existing ?? new ParticipantKey();
 
-        // An existing row keeps its role: an operator may have classified it deliberately, and a
-        // key update is not a reclassification. Only a new row infers one, from whether a private
-        // key is held — with it Pivotal can sign as this participant ('self'), without it the row
-        // exists only to verify them ('peer').
-        entity.role = existing?.role
-            ?? (AddSigningKeysHandler.hasValue(command.input.jwsPrivateKey)
-                ? ParticipantKeyRole.Self
-                : ParticipantKeyRole.Peer);
+            entity.fspId = fspId;
+            entity.jwsPublicKey = command.input.jwsPublicKey;
+            entity.jwsPrivateKey = command.input.jwsPrivateKey ?? null;
 
-        entity.jwsSignEnabled = existing?.jwsSignEnabled ?? false;
-        entity.jwsVerifyMode = existing?.jwsVerifyMode ?? FspiopVerifyMode.Off;
+            // An existing row keeps its role: an operator may have classified it deliberately, and a
+            // key update is not a reclassification. Only a new row infers one, from whether a private
+            // key is held — with it Pivotal can sign as this participant ('self'), without it the row
+            // exists only to verify them ('peer').
+            entity.role = existing?.role
+                ?? (AddSigningKeysHandler.hasValue(command.input.jwsPrivateKey)
+                    ? ParticipantKeyRole.Self
+                    : ParticipantKeyRole.Peer);
 
-        const saved = await this.repository.save(entity);
+            entity.jwsSignEnabled = existing?.jwsSignEnabled ?? false;
+            entity.jwsVerifyMode = existing?.jwsVerifyMode ?? FspiopVerifyMode.Off;
 
-        return new AddSigningKeysCommand.Output(saved.id);
+            const saved = await this.repository.save(entity, manager);
+            audit.target(saved.id, fspId === 'hub' ? null : saved.fspId);
+            await this.auditWriter.insert(audit, {
+                outcome: 'SUCCESS',
+                changes: {before: {}, after: {}, redactedFields: changedFields},
+            }, manager);
+
+            return new AddSigningKeysCommand.Output(saved.id);
+        });
     }
 
     private static hasValue(value: string | null | undefined): boolean {

@@ -3,6 +3,7 @@
 import {Inject} from '@nestjs/common';
 import {CommandHandler, ICommandHandler} from '@nestjs/cqrs';
 import {PivotalException} from '@shared/foundation/exception/pivotal-exception';
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {DbTarget} from '@shared/typeorm';
 import {ParticipantCertStatusCode} from '../model/participant-cert-status.model';
 import {ParticipantErrorCode, participantError} from '../error/participant-errors';
@@ -23,41 +24,54 @@ export class RevokeDfspCertificateHandler
     constructor(
         @Inject(ParticipantCertRepository)
         private readonly certificates: ParticipantCertRepository,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
     async execute(command: RevokeDfspCertificateCommand): Promise<RevokeDfspCertificateCommand.Output> {
+        const audit = command.input.audit ?? new ActivityAuditContext(ActivityAction.CertificateRevoke);
+        return this.auditWriter.transaction(audit, async (manager) => {
+            const certificate = await this.certificates.findById(command.input.id, DbTarget.Write, manager, 'pessimistic_write');
 
-        const certificate = await this.certificates.findById(command.input.id, DbTarget.Write);
+            if (certificate == null) {
+                const error = participantError(ParticipantErrorCode.CERT_NOT_FOUND);
 
-        if (certificate == null) {
-            const error = participantError(ParticipantErrorCode.CERT_NOT_FOUND);
+                throw new PivotalException(error.code, error.message);
+            }
 
-            throw new PivotalException(error.code, error.message);
-        }
+            audit.target(certificate.id, certificate.fspId);
+            if (certificate.status === ParticipantCertStatusCode.REVOKED) {
+                const error = participantError(ParticipantErrorCode.CERT_ALREADY_REVOKED);
 
-        if (certificate.status === ParticipantCertStatusCode.REVOKED) {
-            const error = participantError(ParticipantErrorCode.CERT_ALREADY_REVOKED);
+                throw new PivotalException(error.code, error.message);
+            }
 
-            throw new PivotalException(error.code, error.message);
-        }
+            const before = {status: certificate.status, revokedAt: certificate.revokedAt};
+            const oldNote = certificate.note;
+            certificate.status = ParticipantCertStatusCode.REVOKED;
+            certificate.revokedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
 
-        certificate.status = ParticipantCertStatusCode.REVOKED;
-        certificate.revokedAt = new Date();
+            // Appended rather than replacing the enrollment note: why it was issued and why it was
+            // withdrawn are both worth keeping.
+            if (command.input.reason != null && command.input.reason.trim().length > 0) {
+                const reason = `Revoked: ${command.input.reason.trim()}`;
 
-        // Appended rather than replacing the enrollment note: why it was issued and why it was
-        // withdrawn are both worth keeping.
-        if (command.input.reason != null && command.input.reason.trim().length > 0) {
-            const reason = `Revoked: ${command.input.reason.trim()}`;
+                certificate.note = certificate.note == null || certificate.note.length === 0
+                    ? reason
+                    : `${certificate.note} | ${reason}`;
+            }
 
-            certificate.note = certificate.note == null || certificate.note.length === 0
-                ? reason
-                : `${certificate.note} | ${reason}`;
-        }
+            const saved = await this.certificates.save(certificate, manager);
+            await this.auditWriter.insert(audit, {
+                outcome: 'SUCCESS',
+                changes: {
+                    before, after: {status: saved.status, revokedAt: saved.revokedAt},
+                    redactedFields: oldNote === saved.note ? [] : ['note'],
+                },
+            }, manager);
 
-        const saved = await this.certificates.save(certificate);
-
-        return new RevokeDfspCertificateCommand.Output(
-            saved.id, saved.fspId, saved.status, saved.revokedAt!);
+            return new RevokeDfspCertificateCommand.Output(
+                saved.id, saved.fspId, saved.status, saved.revokedAt!);
+        });
     }
 }

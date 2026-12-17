@@ -49,7 +49,7 @@ const variant = computed((): string => {
         return 'parties';
     }
 
-    if (props.item.includes('quotes')) {
+    if (props.item === 'activity-audit' || props.item.includes('quotes')) {
         return 'quotes';
     }
 

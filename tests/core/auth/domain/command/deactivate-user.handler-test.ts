@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException, ConflictException, NotFoundException} from '@nestjs/common';
@@ -96,7 +97,7 @@ function makeHandler(state: State): DeactivateUserHandler {
         },
     } as unknown as RefreshTokenRepository;
 
-    return new DeactivateUserHandler(userRepo, roleRepo, rpRepo, tokenRepo, policy);
+    return new DeactivateUserHandler(userRepo, roleRepo, rpRepo, tokenRepo, policy, auditWriterStub);
 }
 
 describe('DeactivateUserHandler', () => {

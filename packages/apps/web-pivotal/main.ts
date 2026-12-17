@@ -10,7 +10,6 @@ import {config as loadDotEnv} from 'dotenv';
 import {json} from 'express';
 import {AdminUserSeeder, RbacSeeder} from '@core/auth/domain';
 import {DbMigration, DbMigrationSettings} from '@shared/dbmigration';
-import {PivotalExceptionFilter} from '@shared/foundation';
 import {WebPivotalAppModule} from './app.module';
 import {WebPivotalSettings} from './required.settings';
 
@@ -173,7 +172,6 @@ const bootstrap = async (): Promise<void> => {
     );
 
     app.enableShutdownHooks();
-    app.useGlobalFilters(new PivotalExceptionFilter());
     app.useGlobalPipes(new ValidationPipe({
         whitelist:            true,
         forbidNonWhitelisted: true,

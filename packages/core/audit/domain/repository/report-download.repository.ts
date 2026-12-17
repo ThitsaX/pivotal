@@ -5,7 +5,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {createHash} from 'crypto';
 import {Snowflake} from '@shared/snowflake';
 import {DbTarget} from '@shared/typeorm';
-import {LessThan, MoreThanOrEqual, Repository} from 'typeorm';
+import {EntityManager, LessThan, MoreThanOrEqual, Repository} from 'typeorm';
 import {ReportDownloadRequest, ReportDownloadRequestParam, ReportDownloadStatus, ReportType} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
@@ -28,7 +28,7 @@ export class ReportDownloadRepository {
     ) {
     }
 
-    async createPending(input: ReportDownloadRepository.CreatePendingInput): Promise<ReportDownloadRequest> {
+    async createPending(input: ReportDownloadRepository.CreatePendingInput, manager?: EntityManager): Promise<ReportDownloadRequest> {
         const now = new Date();
         const request = this.writeRequestRepository.create({
             id:                 ReportDownloadRepository.SNOWFLAKE.nextId().toString(),
@@ -45,7 +45,7 @@ export class ReportDownloadRepository {
             updatedAt:          now,
         });
 
-        await this.writeRequestRepository.manager.transaction(async (entityManager) => {
+        const persist = async (entityManager: EntityManager): Promise<void> => {
             await entityManager.save(request);
 
             const params = Object.entries(input.params).map(([key, value]) => this.writeParamRepository.create({
@@ -59,8 +59,13 @@ export class ReportDownloadRepository {
             if (params.length > 0) {
                 await entityManager.save(params);
             }
-        });
+        };
 
+        if (manager == null) {
+            await this.writeRequestRepository.manager.transaction(persist);
+        } else {
+            await persist(manager);
+        }
         return request;
     }
 

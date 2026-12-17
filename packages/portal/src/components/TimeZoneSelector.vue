@@ -33,7 +33,7 @@ const allTimeZones = computed((): string[] => {
     const supportedValuesOf = (Intl as unknown as {supportedValuesOf?: (key: string) => string[]}).supportedValuesOf;
 
     if (typeof supportedValuesOf === 'function') {
-        return supportedValuesOf('timeZone');
+        return [...new Set(['UTC', ...supportedValuesOf('timeZone')])];
     }
 
     return FALLBACK_TIME_ZONES;

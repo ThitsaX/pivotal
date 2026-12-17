@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAuditContext} from '@core/audit/activity';
 import {Role, User} from '../model';
 
 export class ResetUserPasswordCommand {
@@ -14,6 +15,7 @@ export namespace ResetUserPasswordCommand {
         constructor(
             public readonly targetUserId: string,
             public readonly actingUserId: string,
+            public readonly audit?: ActivityAuditContext,
         ) {
         }
     }

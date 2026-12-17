@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS `activity_audit_events` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `created_at` DATETIME(6) NOT NULL,
+    `actor_user_id` BIGINT NULL,
+    `fsp_id` VARCHAR(128) NULL,
+    `action_code` VARCHAR(100) NOT NULL,
+    `resource_type` VARCHAR(64) NOT NULL,
+    `resource_id` VARCHAR(128) NULL,
+    `target_fsp_id` VARCHAR(128) NULL,
+    `outcome` VARCHAR(16) NOT NULL,
+    `reason` VARCHAR(512) NULL,
+    `error_code` VARCHAR(128) NULL,
+    `transfer_id` VARCHAR(128) NULL,
+    `value_changed` JSON NULL,
+    PRIMARY KEY (`id`),
+    KEY `activity_audit_created_idx` (`created_at`, `id`),
+    KEY `activity_audit_actor_idx` (`actor_user_id`, `created_at`, `id`),
+    KEY `activity_audit_target_fsp_idx` (`target_fsp_id`, `created_at`, `id`),
+    KEY `activity_audit_resource_idx` (`resource_type`, `resource_id`, `created_at`, `id`),
+    CONSTRAINT `activity_audit_outcome_ck` CHECK (`outcome` IN ('SUCCESS', 'FAILURE', 'DENIED', 'UNKNOWN')),
+    CONSTRAINT `activity_audit_changes_ck` CHECK (JSON_TYPE(`value_changed`) = 'OBJECT')
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_bin;

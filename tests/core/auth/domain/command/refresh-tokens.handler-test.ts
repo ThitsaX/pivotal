@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {beforeEach, describe, it, type TestContext} from 'node:test';
 import {Snowflake} from '@shared/snowflake';
@@ -34,7 +35,7 @@ function fixture() {
     const roles = {findById: async () => ({id: '2', code: 'ADMIN'})} as unknown as RoleRepository;
     const permissions = {findPermissionKeysByRoleId: async () => []} as unknown as RolePermissionRepository;
     const handler = new RefreshTokensHandler(repository, users, roles, permissions, tokenService);
-    const login = new LoginHandler(users, roles, permissions, repository, {verify: async () => true} as unknown as PasswordService, tokenService, settings);
+    const login = new LoginHandler(users, roles, permissions, repository, {verify: async () => true} as unknown as PasswordService, tokenService, settings, auditWriterStub);
     return {existing, saved, revoked, handler, login};
 }
 

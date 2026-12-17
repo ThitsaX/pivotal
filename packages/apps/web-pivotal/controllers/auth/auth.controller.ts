@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext} from '@core/audit/activity';
 import {
     Body,
     Controller,
@@ -24,6 +25,7 @@ import {
     RefreshTokensCommand,
 } from '@core/auth/domain';
 import type {Request, Response} from 'express';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {ChangePasswordDto, LoginDto, LoginResponseDto, RefreshResponseDto, AuthUserDto} from '../../dto/auth';
 
 const REFRESH_COOKIE_NAME = 'pivotal_refresh_token';
@@ -41,11 +43,16 @@ export class AuthController {
 
     @Public()
     @Post('login')
+    @AuditAction(ActivityAction.Login)
     @HttpCode(HttpStatus.OK)
-    async login(@Body() dto: LoginDto, @Res({passthrough: true}) response: Response): Promise<LoginResponseDto> {
+    async login(
+        @Body() dto: LoginDto,
+        @Res({passthrough: true}) response: Response,
+        @AuditContext() audit?: ActivityAuditContext,
+    ): Promise<LoginResponseDto> {
 
         const output = await this.commandBus.execute<LoginCommand, LoginCommand.Output>(
-            new LoginCommand(new LoginCommand.Input(dto.email, dto.password)),
+            new LoginCommand(new LoginCommand.Input(dto.email, dto.password, audit)),
         );
 
         this.setRefreshCookie(response, output.refreshToken, output.refreshTokenExpiresAt);
@@ -104,26 +111,31 @@ export class AuthController {
 
     @Public()
     @Post('logout')
+    @AuditAction(ActivityAction.Logout)
     @HttpCode(HttpStatus.NO_CONTENT)
-    async logout(@Req() request: Request, @Res({passthrough: true}) response: Response): Promise<void> {
+    async logout(
+        @Req() request: Request,
+        @Res({passthrough: true}) response: Response,
+        @AuditContext() audit?: ActivityAuditContext,
+    ): Promise<void> {
 
         const refreshToken = this.readRefreshCookie(request);
 
-        if (refreshToken != null) {
-            await this.commandBus.execute<LogoutCommand, LogoutCommand.Output>(
-                new LogoutCommand(new LogoutCommand.Input(refreshToken, false)),
-            );
-        }
+        await this.commandBus.execute<LogoutCommand, LogoutCommand.Output>(
+            new LogoutCommand(new LogoutCommand.Input(refreshToken, false, audit)),
+        );
 
         this.clearRefreshCookie(response);
     }
 
     @Post('change-password')
+    @AuditAction(ActivityAction.PasswordChange)
     @HttpCode(HttpStatus.NO_CONTENT)
     async changePassword(
         @Req() request: Request,
         @Res({passthrough: true}) response: Response,
         @Body() dto: ChangePasswordDto,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<void> {
 
         const claims = request.authUser;
@@ -133,7 +145,7 @@ export class AuthController {
         }
 
         await this.commandBus.execute<ChangePasswordCommand, ChangePasswordCommand.Output>(
-            new ChangePasswordCommand(new ChangePasswordCommand.Input(claims.sub, dto.currentPassword, dto.newPassword)),
+            new ChangePasswordCommand(new ChangePasswordCommand.Input(claims.sub, dto.currentPassword, dto.newPassword, audit)),
         );
 
         // All refresh tokens are revoked by the handler; clear the cookie too.

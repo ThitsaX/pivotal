@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {
@@ -89,7 +90,8 @@ describe('EnrollDfspCertificateHandler', () => {
     it('should issue for a participant that exists', async () => {
         const issuer = new FakeIssuer();
         const handler = new EnrollDfspCertificateHandler(
-            issuer as any, new FakeParticipants(['dfsp-a']) as any);
+            issuer as any, new FakeParticipants(['dfsp-a']) as any, auditWriterStub,
+        );
 
         const output = await handler.execute(new EnrollDfspCertificateCommand(
             new EnrollDfspCertificateCommand.Input('dfsp-a', 'csr', 'ticket 1')));
@@ -103,7 +105,8 @@ describe('EnrollDfspCertificateHandler', () => {
     it('should refuse a participant that does not exist, without issuing', async () => {
         const issuer = new FakeIssuer();
         const handler = new EnrollDfspCertificateHandler(
-            issuer as any, new FakeParticipants([]) as any);
+            issuer as any, new FakeParticipants([]) as any, auditWriterStub,
+        );
 
         // A certificate whose common name resolves to no participant would pass the checks at the
         // edge and then bind to nothing.
@@ -117,7 +120,8 @@ describe('EnrollDfspCertificateHandler', () => {
 
     it('should say plainly when the deployment issues no certificates', async () => {
         const handler = new EnrollDfspCertificateHandler(
-            null, new FakeParticipants(['dfsp-a']) as any);
+            null, new FakeParticipants(['dfsp-a']) as any, auditWriterStub,
+        );
 
         await assert.rejects(
             handler.execute(new EnrollDfspCertificateCommand(
@@ -128,7 +132,8 @@ describe('EnrollDfspCertificateHandler', () => {
     it('should trim the identifier before it reaches the certificate subject', async () => {
         const issuer = new FakeIssuer();
         const handler = new EnrollDfspCertificateHandler(
-            issuer as any, new FakeParticipants(['dfsp-a']) as any);
+            issuer as any, new FakeParticipants(['dfsp-a']) as any, auditWriterStub,
+        );
 
         await handler.execute(new EnrollDfspCertificateCommand(
             new EnrollDfspCertificateCommand.Input('  dfsp-a  ', ' csr ')));
@@ -143,7 +148,7 @@ describe('RevokeDfspCertificateHandler', () => {
     it('should mark the row revoked and keep it', async () => {
         const row = certificate('1', ParticipantCertStatusCode.ACTIVE);
         const repository = new FakeCertRepository([row]);
-        const handler = new RevokeDfspCertificateHandler(repository as any);
+        const handler = new RevokeDfspCertificateHandler(repository as any, auditWriterStub);
 
         const output = await handler.execute(new RevokeDfspCertificateCommand(
             new RevokeDfspCertificateCommand.Input('1', 'key exposed')));
@@ -162,7 +167,7 @@ describe('RevokeDfspCertificateHandler', () => {
 
         row.note = 'ticket 1';
 
-        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any);
+        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any, auditWriterStub);
 
         await handler.execute(new RevokeDfspCertificateCommand(
             new RevokeDfspCertificateCommand.Input('1', 'key exposed')));
@@ -173,7 +178,7 @@ describe('RevokeDfspCertificateHandler', () => {
 
     it('should refuse a second revocation', async () => {
         const row = certificate('1', ParticipantCertStatusCode.REVOKED);
-        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any);
+        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any, auditWriterStub);
 
         await assert.rejects(
             handler.execute(new RevokeDfspCertificateCommand(
@@ -183,7 +188,7 @@ describe('RevokeDfspCertificateHandler', () => {
 
     it('should revoke a retiring certificate, not only an active one', async () => {
         const row = certificate('1', ParticipantCertStatusCode.RETIRING);
-        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any);
+        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([row]) as any, auditWriterStub);
 
         // A superseded certificate is still presentable until it expires, so withdrawing one has to
         // remain possible.
@@ -194,7 +199,7 @@ describe('RevokeDfspCertificateHandler', () => {
     });
 
     it('should report a certificate that does not exist', async () => {
-        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([]) as any);
+        const handler = new RevokeDfspCertificateHandler(new FakeCertRepository([]) as any, auditWriterStub);
 
         await assert.rejects(
             handler.execute(new RevokeDfspCertificateCommand(

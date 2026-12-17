@@ -2,6 +2,7 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {ConflictException, ForbiddenException, Inject, Injectable} from '@nestjs/common';
 import {DbTarget} from '@shared/typeorm';
+import {EntityManager} from 'typeorm';
 import {adminError, AdminErrorCode} from '../error';
 import {ADMIN_ROLE_CODE, DFSP_ADMIN_ROLE_CODE, PermissionKey, Role, User} from '../model';
 import {RolePermissionRepository, RoleRepository, UserRepository} from '../repository';
@@ -28,21 +29,21 @@ export class UserManagementPolicy {
     ) {
     }
 
-    async resolveManagementContext(actorId: string): Promise<UserManagementContext> {
+    async resolveManagementContext(actorId: string, manager?: EntityManager): Promise<UserManagementContext> {
 
-        const actor = await this.userRepository.findById(actorId, DbTarget.Write);
+        const actor = await this.userRepository.findById(actorId, DbTarget.Write, manager);
 
         if (actor == null || !actor.isActive) {
             throw new ForbiddenException(adminError(AdminErrorCode.USER_MANAGEMENT_SCOPE_DENIED));
         }
 
-        const actorRole = await this.roleRepository.findById(actor.roleId, DbTarget.Write);
+        const actorRole = await this.roleRepository.findById(actor.roleId, DbTarget.Write, manager);
 
         if (actorRole == null) {
             throw new ForbiddenException(adminError(AdminErrorCode.USER_MANAGEMENT_SCOPE_DENIED));
         }
 
-        const actorPermissions = await this.rolePermissionRepository.findPermissionKeysByRoleId(actor.roleId, DbTarget.Write);
+        const actorPermissions = await this.rolePermissionRepository.findPermissionKeysByRoleId(actor.roleId, DbTarget.Write, manager);
         const globalManager = actorPermissions.includes(PermissionKey.ADMIN_USERS_MANAGE);
         const dfspManager = actorPermissions.includes(PermissionKey.ADMIN_DFSP_USERS_MANAGE);
 
@@ -127,13 +128,14 @@ export class UserManagementPolicy {
         nextRoleId: string,
         nextFspId: string | null,
         deactivating: boolean,
+        manager?: EntityManager,
     ): Promise<void> {
 
         if (targetUser.fspId == null) {
             return;
         }
 
-        const currentRole = await this.roleRepository.findById(currentRoleId, DbTarget.Write);
+        const currentRole = await this.roleRepository.findById(currentRoleId, DbTarget.Write, manager);
 
         if (currentRole?.code !== DFSP_ADMIN_ROLE_CODE) {
             return;
@@ -144,13 +146,13 @@ export class UserManagementPolicy {
         }
 
         if (!deactivating && targetUser.fspId === nextFspId) {
-            const nextRole = await this.roleRepository.findById(nextRoleId, DbTarget.Write);
+            const nextRole = await this.roleRepository.findById(nextRoleId, DbTarget.Write, manager);
             if (nextRole?.code === DFSP_ADMIN_ROLE_CODE) {
                 return;
             }
         }
 
-        const dfspAdminRole = await this.roleRepository.findByCode(DFSP_ADMIN_ROLE_CODE, DbTarget.Write);
+        const dfspAdminRole = await this.roleRepository.findByCode(DFSP_ADMIN_ROLE_CODE, DbTarget.Write, manager);
 
         if (dfspAdminRole == null) {
             throw new ConflictException(adminError(AdminErrorCode.USER_LAST_DFSP_ADMIN));
@@ -161,6 +163,7 @@ export class UserManagementPolicy {
             targetUser.fspId,
             targetUser.id,
             DbTarget.Write,
+            manager,
         );
 
         if (others === 0) {

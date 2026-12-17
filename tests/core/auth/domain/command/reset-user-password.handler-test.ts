@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {ForbiddenException, NotFoundException} from '@nestjs/common';
@@ -92,6 +93,7 @@ describe('ResetUserPasswordHandler', () => {
             makePasswordService(),
             makeTempPasswordService(),
             makeUserManagementPolicy(),
+            auditWriterStub,
         );
 
         const output = await handler.execute(new ResetUserPasswordCommand(
@@ -125,6 +127,7 @@ describe('ResetUserPasswordHandler', () => {
             makePasswordService(),
             makeTempPasswordService(),
             policy,
+            auditWriterStub,
         );
 
         await assert.rejects(
@@ -147,6 +150,7 @@ describe('ResetUserPasswordHandler', () => {
             makePasswordService(),
             makeTempPasswordService(),
             makeUserManagementPolicy(),
+            auditWriterStub,
         );
 
         await assert.rejects(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAuditContext} from '@core/audit/activity';
 import {FspiopCurrency} from '@shared/fspiop';
 
 export class OnboardFspCommand {
@@ -19,6 +20,7 @@ export namespace OnboardFspCommand {
             // private key on this path -- which is also the only shape that holds under the HSM
             // profile, where a key cannot be handed in at all.
             public readonly accessPublicKey: string,
+            public readonly audit?: ActivityAuditContext,
         ) {
         }
     }
