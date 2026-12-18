@@ -21,6 +21,7 @@ import {
 } from '@core/outbound/domain';
 import {FspiopErrors, FspiopException, FspiopHeaders} from '@shared/fspiop';
 import {MdcContext} from '@shared/foundation';
+import {SignedGet} from '../component/signed-transfer-status.decorator';
 
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
@@ -121,6 +122,7 @@ export class RequestToPayController {
     }
 
     @Get(':transactionRequestId')
+    @SignedGet()
     async get(
         @Headers(FspiopHeaders.Names.FSPIOP_SOURCE) source: string | undefined,
         @Param('transactionRequestId') rawTransactionRequestId: string,
