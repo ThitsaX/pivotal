@@ -10,6 +10,7 @@ import {createOutboundValidationException}
 import {formatSendMoneyRequestLog}
     from '../../../../packages/apps/web-outbound/component/request-log';
 import {FspiopErrors, FspiopException} from '../../../../packages/shared/fspiop';
+import {MdcContext} from '../../../../packages/shared/foundation/logging/mdc-context';
 
 const ORIGINAL_LOGGER_ERROR = Logger.prototype.error;
 
@@ -232,5 +233,80 @@ describe('Post Send Money request log', () => {
         });
 
         assert.equal(line.includes('\n'), false);
+    });
+});
+
+describe('OutboundExceptionFilter - Get TransferStatus error logging', () => {
+
+    const TRANSFER_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+
+    let logged: Array<{line: string; transferId: string | undefined}>;
+
+    beforeEach(() => {
+        logged = [];
+        Logger.prototype.error = function (message: unknown): void {
+            logged.push({line: String(message), transferId: MdcContext.get(MdcContext.TRANSFER_ID)});
+        } as never;
+    });
+
+    function transferStatusLines(): Array<{line: string; transferId: string | undefined}> {
+        return logged.filter((entry) => entry.line.startsWith('Get TransferStatus error response'));
+    }
+
+    it('logs a guard rejection with the transfer ID from the path and sets it in MDC', () => {
+        const captured: CapturedResponse = {status: null, body: null};
+        const code = FspiopErrors.INVALID_SIGNATURE.errorType.code;
+
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.INVALID_SIGNATURE, 'Authorization nonce has already been used.'),
+            makeHost(captured, {method: 'GET', path: `/secured/transferStatus/${TRANSFER_ID}`}),
+        );
+
+        const lines = transferStatusLines();
+
+        assert.equal(lines.length, 1);
+        assert.equal(lines[0]!.transferId, TRANSFER_ID);
+        assert.match(lines[0]!.line, new RegExp(`^Get TransferStatus error response for TransferId ${TRANSFER_ID}: errorCode=${code}\\b`));
+        assert.equal(captured.body?.statusCode, code);
+    });
+
+    it('logs a malformed transfer ID from the path, which the controller never reached', () => {
+        const code = FspiopErrors.MALFORMED_SYNTAX.errorType.code;
+
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.MALFORMED_SYNTAX, 'transferId must be a valid 26-character ULID.'),
+            makeHost({status: null, body: null}, {method: 'GET', path: '/secured/transferStatus/not-a-ulid'}),
+        );
+
+        const lines = transferStatusLines();
+
+        assert.equal(lines.length, 1);
+        assert.match(lines[0]!.line, new RegExp(`TransferId not-a-ulid: errorCode=${code}\\b`));
+    });
+
+    it('logs the route without a transfer ID as unknown and leaves MDC empty', () => {
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.MISSING_MANDATORY_ELEMENT, 'transferId path parameter is required.'),
+            makeHost({status: null, body: null}, {method: 'GET', path: '/secured/transferStatus'}),
+        );
+
+        const lines = transferStatusLines();
+
+        assert.equal(lines.length, 1);
+        assert.match(lines[0]!.line, /for TransferId unknown: errorCode=/);
+        assert.equal(lines[0]!.transferId, undefined);
+    });
+
+    it('does not log other GET routes or non-GET transfer status calls', () => {
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.MISSING_MANDATORY_ELEMENT, 'fspiop-source is required.'),
+            makeHost({status: null, body: null}, {method: 'GET', path: '/secured/rates'}),
+        );
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.MISSING_MANDATORY_ELEMENT, 'fspiop-source is required.'),
+            makeHost({status: null, body: null}, {method: 'PUT', path: `/secured/transferStatus/${TRANSFER_ID}`}),
+        );
+
+        assert.deepEqual(transferStatusLines(), []);
     });
 });

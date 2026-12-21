@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import { ExtensionList, FspiopException, FspiopStatusTranslator, FspiopUserMessages, ErrorMessageLanguage } from '@shared/fspiop';
 import { OutboundValidationErrorResponse, isOutboundValidationErrorResponse } from './outbound-validation-error';
 import { stringifyForLog, toSendMoneyIdentifiers } from './request-log';
+import { MdcContext } from '@shared/foundation';
 
 interface LoggableErrorResponse {
     statusCode?: string;
@@ -15,6 +16,14 @@ const formatSendMoneyErrorResponseLog = (
     errorResponse: LoggableErrorResponse,
 ): string => {
     return `Post Send Money error response for ${toSendMoneyIdentifiers(body)}`
+        + `: errorCode=${errorResponse?.statusCode ?? 'unknown'} ${stringifyForLog(errorResponse)}`;
+};
+
+const formatTransferStatusErrorResponseLog = (
+    transferId: string | undefined,
+    errorResponse: LoggableErrorResponse,
+): string => {
+    return `Get TransferStatus error response for TransferId ${transferId ?? 'unknown'}`
         + `: errorCode=${errorResponse?.statusCode ?? 'unknown'} ${stringifyForLog(errorResponse)}`;
 };
 
@@ -33,6 +42,8 @@ export class OutboundExceptionFilter implements ExceptionFilter {
 
     private static readonly SEND_MONEY_PATH = '/secured/sendmoney';
 
+    private static readonly TRANSFER_STATUS_PATH = /^\/secured\/transferStatus(?:\/([^/?]+))?\/?$/;
+
     private readonly logger = new Logger(OutboundExceptionFilter.name);
     constructor(
         private readonly language: ErrorMessageLanguage = FspiopUserMessages.DEFAULT_LANGUAGE,
@@ -46,6 +57,7 @@ export class OutboundExceptionFilter implements ExceptionFilter {
 
         if (validationError != null) {
             this.logSendMoneyErrorResponse(request, validationError);
+            this.logTransferStatusErrorResponse(request, validationError);
 
             response.status(400).json(validationError);
             return;
@@ -66,6 +78,7 @@ export class OutboundExceptionFilter implements ExceptionFilter {
         }
 
         this.logSendMoneyErrorResponse(request, errorInformation);
+        this.logTransferStatusErrorResponse(request, errorInformation);
 
         response
             .status(status)
@@ -88,6 +101,41 @@ export class OutboundExceptionFilter implements ExceptionFilter {
         }
 
         this.logger.error(formatSendMoneyErrorResponseLog(request?.body, errorResponse));
+    }
+
+    /**
+     * Writes the Get TransferStatus error-response line at ERROR level for GET transferStatus
+     * requests. Guard and pipe failures are thrown before the controller opens its MDC scope,
+     * so the transfer ID is read from the path here and placed in MDC for this line.
+     */
+    private logTransferStatusErrorResponse(
+        request: Request | undefined,
+        errorResponse: LoggableErrorResponse,
+    ): void {
+        const match = OutboundExceptionFilter.matchTransferStatusPath(request);
+
+        if (match == null) {
+            return;
+        }
+
+        const {transferId} = match;
+
+        MdcContext.run(
+            {[MdcContext.TRANSFER_ID]: transferId},
+            () => this.logger.error(formatTransferStatusErrorResponseLog(transferId, errorResponse)),
+        );
+    }
+
+    private static matchTransferStatusPath(
+        request: Request | undefined,
+    ): {transferId: string | undefined} | undefined {
+        if (request?.method !== 'GET') {
+            return undefined;
+        }
+
+        const match = OutboundExceptionFilter.TRANSFER_STATUS_PATH.exec(request.path);
+
+        return match == null ? undefined : {transferId: match[1]};
     }
 
     /**
