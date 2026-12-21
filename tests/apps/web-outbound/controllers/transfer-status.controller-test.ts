@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
+import {Logger} from '@nestjs/common';
 import {TransferStatusController} from '../../../../packages/apps/web-outbound/controllers/transfer-status.controller';
 import {GetTransferStatusQuery, StateEnum} from '../../../../packages/core/outbound/domain';
 import {FspiopErrors, FspiopException} from '../../../../packages/shared/fspiop';
@@ -71,6 +72,38 @@ describe('TransferStatusController', () => {
                     && error.errorDefinition.errorType.code
                     === FspiopErrors.MALFORMED_SYNTAX.errorType.code,
             );
+        }
+    });
+
+    it('logs the successful response body at INFO with the transfer ID and returns it unchanged', async () => {
+        const response = {
+            transferId: TRANSFER_ID,
+            homeTransactionId: 'payer-home-1',
+            currentState: StateEnum.Completed,
+        } as GetTransferStatusQuery.Output;
+        const lines: string[] = [];
+        const originalLog = Logger.prototype.log;
+
+        Logger.prototype.log = function (message: unknown): void {
+            lines.push(String(message));
+        } as never;
+
+        try {
+            const controller = new TransferStatusController({
+                async execute(): Promise<GetTransferStatusQuery.Output> {
+                    return response;
+                },
+            } as never);
+
+            const output = await controller.get('wallet1', TRANSFER_ID);
+            const line = lines.find((entry) => entry.startsWith('Get TransferStatus Response'));
+
+            assert.equal(output, response);
+            assert.ok(line != null, 'expected a Get TransferStatus Response log line');
+            assert.match(line, new RegExp(`^Get TransferStatus Response for TransferId ${TRANSFER_ID} : \\{`));
+            assert.match(line, /"homeTransactionId":"payer-home-1"/);
+        } finally {
+            Logger.prototype.log = originalLog;
         }
     });
 });
