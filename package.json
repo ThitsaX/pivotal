@@ -16,6 +16,7 @@
     "build:core-outbound-domain": "nest build core-outbound-domain",
     "build:core-audit-domain": "nest build core-audit-domain",
     "build:core-auth-domain": "nest build core-auth-domain",
+    "build:core-system-domain": "nest build core-system-domain",
     "build:core-audit-consumer": "nest build core-audit-consumer",
     "build:apps-app-auditor": "nest build apps-app-auditor",
     "build:apps-web-outbound": "nest build apps-web-outbound",
