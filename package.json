@@ -72,6 +72,7 @@
     "start:samples-wallet3-connector": "nest start samples-wallet3-connector",
     "start:samples-wallet3-connector:dev": "nest start samples-wallet3-connector --watch",
     "start:samples-wallet3-connector:prod": "node dist/packages/samples/wallet3-connector/main.js",
+    "test:core-system-domain": "node --test -r ts-node/register -r tsconfig-paths/register \"tests/core/system/**/*-test.ts\"",
     "test:core-auth": "node --test -r ts-node/register -r tsconfig-paths/register \"tests/core/auth/**/*-test.ts\" \"tests/apps/web-pivotal/**/*-test.ts\"",
     "test:portal": "npm --prefix packages/portal test",
     "test:app-web-outbound": "node --test -r ts-node/register -r tsconfig-paths/register \"tests/apps/web-outbound/**/*-test.ts\"",
