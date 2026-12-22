@@ -20,6 +20,7 @@ export const PermissionKey = {
     ADMIN_DFSP_USERS_MANAGE:         'admin.dfsp-users.manage',
     ADMIN_ROLES_MANAGE:              'admin.roles.manage',
     ADMIN_PERMISSIONS_LIST:          'admin.permissions.list',
+    SETTINGS_APPEARANCE_UPDATE:      'settings.appearance.update',
 } as const;
 
 export type PermissionKeyValue = typeof PermissionKey[keyof typeof PermissionKey];
