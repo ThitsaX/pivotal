@@ -226,6 +226,10 @@ export class PostSendMoneyHandler
                         payerHomeTransactionId: request.homeTransactionId ?? null,
                         quotingCurrency: request.currency,
                         quotingAmount: request.amount,
+                        payerDisplayName: request.from.displayName ?? null,
+                        payerFirstName: request.from.firstName ?? null,
+                        payerMiddleName: request.from.middleName ?? null,
+                        payerLastName: request.from.lastName ?? null,
                         request: {
                             partyIdType: type,
                             partyId: id,

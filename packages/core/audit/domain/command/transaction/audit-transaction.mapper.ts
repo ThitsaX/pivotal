@@ -12,6 +12,7 @@ import {
     TransfersIDPutResponse,
     TransfersPostRequest,
 } from '@shared/fspiop';
+import {PartyNameResolver} from '../../component';
 import {TransactionRepository} from '../../repository';
 import {AuditPartiesErrorCommand} from '../parties/audit-parties-error.command';
 import {AuditPartiesRequestCommand} from '../parties/audit-parties-request.command';
@@ -58,6 +59,13 @@ export class AuditTransactionMapper {
             error: false,
             partiesRequestedAt: occurredAt,
             partiesRequest: input.request,
+            payerName: PartyNameResolver.resolve({
+                displayName: input.payerDisplayName,
+                firstName: input.payerFirstName,
+                middleName: input.payerMiddleName,
+                lastName: input.payerLastName,
+            }),
+            payeeName: null,
             createdAt: occurredAt,
             ...AuditTransactionMapper.toPartiesRequestedGatewayFields(input.gateway, occurredAt),
         };
@@ -84,6 +92,8 @@ export class AuditTransactionMapper {
             flow: AuditTransactionMapper.PARTIES_FLOW,
             partiesRespondedAt: occurredAt,
             partiesResponse: input.response,
+            payerName: null,
+            payeeName: AuditTransactionMapper.toPartyName(AuditTransactionMapper.toResponseParty(input.response)),
             createdAt: occurredAt,
             ...AuditTransactionMapper.toPartiesRespondedGatewayFields(input.gateway, occurredAt),
         };
@@ -144,6 +154,7 @@ export class AuditTransactionMapper {
             error: false,
             quotesRequestedAt: occurredAt,
             quotesRequest: request,
+            ...AuditTransactionMapper.toQuotePartyNames(request),
             createdAt: occurredAt,
             ...AuditTransactionMapper.toQuotesRequestedGatewayFields(input.gateway, occurredAt),
         };
@@ -185,6 +196,7 @@ export class AuditTransactionMapper {
             quotesRespondedAt: occurredAt,
             quotesRequest: request,
             quotesResponse: response,
+            ...AuditTransactionMapper.toQuotePartyNames(request),
             createdAt: occurredAt,
             ...AuditTransactionMapper.toQuotesRespondedGatewayFields(input.gateway, occurredAt),
         };
@@ -222,6 +234,7 @@ export class AuditTransactionMapper {
             quotesRespondedAt: occurredAt,
             quotesRequest: request,
             quotesError: input.error,
+            ...AuditTransactionMapper.toQuotePartyNames(request),
             createdAt: occurredAt,
             ...AuditTransactionMapper.toQuotesRespondedGatewayFields(input.gateway, occurredAt),
         };
@@ -492,6 +505,31 @@ export class AuditTransactionMapper {
         }
 
         return '';
+    }
+
+    private static toQuotePartyNames(
+        request: QuotesPostRequest | null,
+    ): Pick<TransactionRepository.UpsertInput, 'payerName' | 'payeeName'> {
+        return {
+            payerName: AuditTransactionMapper.toPartyName(request?.payer),
+            payeeName: AuditTransactionMapper.toPartyName(request?.payee),
+        };
+    }
+
+    private static toResponseParty(response: unknown): unknown {
+        if (response == null || typeof response !== 'object') {
+            return null;
+        }
+
+        return (response as {party?: unknown}).party ?? null;
+    }
+
+    private static toPartyName(party: unknown): string | null {
+        if (party == null || typeof party !== 'object') {
+            return null;
+        }
+
+        return PartyNameResolver.resolve(party as PartyNameResolver.Source);
     }
 
     private static toPartyIdInfo(

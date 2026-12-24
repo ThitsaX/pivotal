@@ -160,6 +160,55 @@ describe('PostSendMoneyHandler optional payee FSP', () => {
         assert.equal((auditMessages[0]?.content as {payeeFsp?: string}).payeeFsp, '');
         assert.equal((auditMessages[0]?.content as {amountType?: string}).amountType, AmountType.Send);
         assert.equal((auditMessages[1]?.content as {payeeFsp?: string}).payeeFsp, 'resolvedfsp');
+        assert.deepEqual((auditMessages[0]?.content as {request?: unknown}).request, {
+            partyIdType: PartyIdType.Alias,
+            partyId: 'merchant-123',
+            subId: null,
+        });
+    });
+
+    it('publishes payer name fields on the parties request before lookup', async () => {
+        const auditMessages: Array<TransactionMessage> = [];
+        const sendMoneyRequest = request();
+        sendMoneyRequest.from.displayName = 'Aung Min';
+        sendMoneyRequest.from.firstName = 'Aung';
+        sendMoneyRequest.from.middleName = 'Kyaw';
+        sendMoneyRequest.from.lastName = 'Min';
+        let lookupStarted = false;
+
+        const handler = createHandler({
+            async getParties(): Promise<void> {
+                lookupStarted = true;
+                assert.equal(auditMessages.length, 1);
+            },
+            async publish(message: TransactionMessage): Promise<void> {
+                auditMessages.push(message);
+            },
+        });
+
+        await handler.execute(new PostSendMoneyCommand(
+            new PostSendMoneyCommand.Input('transfer-1', 'payerfsp', sendMoneyRequest),
+        ));
+
+        const partiesRequest = auditMessages[0]?.content as {
+            payerDisplayName?: string | null;
+            payerFirstName?: string | null;
+            payerMiddleName?: string | null;
+            payerLastName?: string | null;
+            request?: unknown;
+        };
+
+        assert.equal(lookupStarted, true);
+        assert.equal(partiesRequest.payerDisplayName, 'Aung Min');
+        assert.equal(partiesRequest.payerFirstName, 'Aung');
+        assert.equal(partiesRequest.payerMiddleName, 'Kyaw');
+        assert.equal(partiesRequest.payerLastName, 'Min');
+        assert.deepEqual(partiesRequest.request, {
+            partyIdType: PartyIdType.Alias,
+            partyId: 'merchant-123',
+            subId: null,
+        });
+        assert.equal((auditMessages[1]?.content as {payerDisplayName?: unknown}).payerDisplayName, undefined);
     });
 
     it('fills a blank government payer name on the cached payer, the cached from and the response', async () => {
