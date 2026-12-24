@@ -85,6 +85,8 @@ export class TransactionRepository {
         'transaction.patchError',
         'transaction.transactionStartedAt',
         'transaction.transactionCompletedAt',
+        'transaction.payerName',
+        'transaction.payeeName',
     ];
 
     constructor(
@@ -170,6 +172,8 @@ export class TransactionRepository {
             input.patchError ?? null,
             input.payerHomeTransactionId ?? null,
             input.payeeHomeTransactionId ?? null,
+            TransactionRepository.toNullableName(input.payerName),
+            TransactionRepository.toNullableName(input.payeeName),
             input.createdAt ?? input.transactionStartedAt,
             now,
         ];
@@ -245,6 +249,8 @@ export class TransactionRepository {
                 patch_error,
                 payer_home_transaction_id,
                 payee_home_transaction_id,
+                payer_name,
+                payee_name,
                 created_at,
                 updated_at
             ) VALUES (${placeholders})
@@ -443,6 +449,8 @@ export class TransactionRepository {
                     VALUES(payee_home_transaction_id),
                     transactions.payee_home_transaction_id
                 ),
+                payer_name = COALESCE(transactions.payer_name, VALUES(payer_name)),
+                payee_name = COALESCE(transactions.payee_name, VALUES(payee_name)),
                 created_at = LEAST(transactions.created_at, VALUES(created_at)),
                 updated_at = VALUES(updated_at)
             `,
@@ -467,6 +475,16 @@ export class TransactionRepository {
         }
 
         return JSON.stringify(value, TransactionRepository.JSON_REPLACER);
+    }
+
+    private static toNullableName(value: string | null | undefined): string | null {
+        if (typeof value !== 'string') {
+            return null;
+        }
+
+        const normalized = value.trim();
+
+        return normalized.length === 0 ? null : value;
     }
 
     async findByCorrelationId(correlationId: string, target: DbTarget = DbTarget.Read): Promise<Transaction | null> {
@@ -1267,6 +1285,8 @@ export class TransactionRepository {
             quotesError:     TransactionRepository.toRawJson(record.quotesError),
             transfersError:  TransactionRepository.toRawJson(record.transfersError),
             patchError:      TransactionRepository.toRawJson(record.patchError),
+            payerName:       record.payerName,
+            payeeName:       record.payeeName,
         };
     }
 
@@ -1369,6 +1389,8 @@ export namespace TransactionRepository {
         patchError?: string | null;
         payerHomeTransactionId?: string | null;
         payeeHomeTransactionId?: string | null;
+        payerName?: string | null;
+        payeeName?: string | null;
         createdAt?: Date | null;
     };
 }

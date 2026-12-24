@@ -55,6 +55,8 @@ export class TransactionReportGenerator {
         {header: 'Quote Call Error', key: 'quotesError'},
         {header: 'Transfer Call Error', key: 'transfersError'},
         {header: 'Patch Call Error', key: 'patchError'},
+        {header: 'Payer Name', key: 'payerName'},
+        {header: 'Payee Name', key: 'payeeName'},
     ];
 
     private static readonly NULL_TEXT_COLUMN_KEYS = new Set([

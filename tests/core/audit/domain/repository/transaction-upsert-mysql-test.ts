@@ -58,6 +58,7 @@ describe('Transaction audit database IDs', {skip: !mysqlUrl && !mysqlSocket}, ()
             );
         }
         await connection.query(await migration('V1_10__generate_transaction_ids_in_database.sql'));
+        await connection.query(await migration('V1_11__add_transaction_party_names.sql'));
 
         pool = createPool({...options, database, connectionLimit: 5});
         const adapter = {query: async (sql: string, params: unknown[]) => (await pool.query(sql, params))[0]};
@@ -129,5 +130,40 @@ describe('Transaction audit database IDs', {skip: !mysqlUrl && !mysqlSocket}, ()
         assert.equal(typeof newId, 'string');
         assert.ok(BigInt(newId) > BigInt(legacyCompletedId));
         assert.equal(await repository.upsert(input('new-quote', false)), newId);
+    });
+
+    it('keeps the first stored party names across later audit writes', async () => {
+        await repository.upsert({
+            ...input('named-transfer', false),
+            payerFsp: 'named-payer',
+            payeeFsp: 'named-payee',
+            payerName: 'Payer One',
+            payeeName: null,
+        });
+        await repository.upsert({
+            ...input('named-transfer', false),
+            payerFsp: 'named-payer',
+            payeeFsp: 'named-payee',
+            payerName: 'Different Payer',
+            payeeName: 'Payee One',
+        });
+        await repository.upsert({
+            ...input('named-transfer', true),
+            payerFsp: 'named-payer',
+            payeeFsp: 'named-payee',
+            payerName: null,
+            payeeName: 'Different Payee',
+        });
+
+        const [rows] = await connection.query<RowDataPacket[]>(
+            `SELECT payer_name, payee_name, payer_fsp, payee_fsp, quoting_amount
+             FROM transactions WHERE correlation_id = 'named-transfer'`,
+        );
+
+        assert.equal(rows[0]?.payer_name, 'Payer One');
+        assert.equal(rows[0]?.payee_name, 'Payee One');
+        assert.equal(rows[0]?.payer_fsp, 'named-payer');
+        assert.equal(rows[0]?.payee_fsp, 'named-payee');
+        assert.equal(rows[0]?.quoting_amount, '100000.0000');
     });
 });

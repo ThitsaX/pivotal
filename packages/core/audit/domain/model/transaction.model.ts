@@ -74,6 +74,12 @@ export class Transaction {
     @Column({type: 'varchar', length: 128, name: 'payee_sub_id', nullable: true})
     public payeeSubId!: string | null;
 
+    @Column({type: 'varchar', length: 512, name: 'payer_name', nullable: true})
+    public payerName!: string | null;
+
+    @Column({type: 'varchar', length: 512, name: 'payee_name', nullable: true})
+    public payeeName!: string | null;
+
     @Column({type: 'varchar', length: 32, name: 'transaction_initiator_type', nullable: true})
     public transactionInitiatorType!: TransactionInitiatorType | null;
 

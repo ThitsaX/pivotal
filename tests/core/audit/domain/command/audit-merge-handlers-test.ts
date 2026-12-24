@@ -93,6 +93,8 @@ describe('Audit transaction handlers', () => {
             error: false,
             partiesRequestedAt: occurredAt,
             partiesRequest: {partyIdType: PartyIdType.Msisdn, partyId: '959420000111'},
+            payerName: null,
+            payeeName: null,
             createdAt: occurredAt,
             outboundPartiesRequestedAt: occurredAt,
         });
@@ -163,6 +165,8 @@ describe('Audit transaction handlers', () => {
             quotesRespondedAt: occurredAt,
             quotesRequest: request,
             quotesResponse: response,
+            payerName: null,
+            payeeName: null,
             createdAt: occurredAt,
             inboundQuotesRespondedAt: occurredAt,
         });
