@@ -3,19 +3,12 @@
 import {Injectable, OnModuleDestroy} from '@nestjs/common';
 import {DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client} from '@aws-sdk/client-s3';
 import {Ulid} from '@shared/ulid';
-import {SystemAssetKey} from '../model';
+import {SystemAssetKey, ValidatedAsset} from '../../model';
 import {SystemAssetStorageSettings} from './system-asset-storage-settings';
 
 const folders: Record<SystemAssetKey, string> = {
     [SystemAssetKey.PORTAL_LOGO]: 'portal-logo',
     [SystemAssetKey.PORTAL_FAVICON]: 'portal-favicon',
-};
-
-const extensions = {
-    'image/png': 'png',
-    'image/jpeg': 'jpg',
-    'image/x-icon': 'ico',
-    'image/vnd.microsoft.icon': 'ico',
 };
 
 @Injectable()
@@ -33,9 +26,9 @@ export class S3SystemAssetStorage implements OnModuleDestroy {
         return this.client !== null;
     }
 
-    async upload(assetKey: SystemAssetKey, bytes: Buffer, contentType: keyof typeof extensions): Promise<string> {
+    async upload({assetKey, bytes, contentType, extension}: ValidatedAsset): Promise<string> {
         const client = this.requireClient();
-        const key = this.buildObjectKey(assetKey, contentType);
+        const key = this.buildObjectKey(assetKey, extension);
         await client.send(new PutObjectCommand({
             Bucket: this.settings.bucket,
             Key: key,
@@ -79,8 +72,8 @@ export class S3SystemAssetStorage implements OnModuleDestroy {
         return this.client;
     }
 
-    private buildObjectKey(assetKey: SystemAssetKey, contentType: keyof typeof extensions): string {
-        return `${this.settings.prefix}${folders[assetKey]}/${Ulid.generate()}.${extensions[contentType]}`;
+    private buildObjectKey(assetKey: SystemAssetKey, extension: ValidatedAsset['extension']): string {
+        return `${this.settings.prefix}${folders[assetKey]}/${Ulid.generate()}.${extension}`;
     }
 
     private validateObjectKey(key: string): void {

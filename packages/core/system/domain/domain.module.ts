@@ -6,7 +6,7 @@ import {DbTarget, TypeOrmModule} from '@shared/typeorm';
 import {SystemAsset} from './model';
 import {SystemAssetRepository} from './repository';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './repository/pivotal-connection-name';
-import {S3SystemAssetStorage, SystemAssetStorageSettings} from './storage';
+import {S3SystemAssetStorage, SystemAssetImageProcessor, SystemAssetStorageSettings} from './component';
 
 @Module({})
 export class SystemDomainModule {
@@ -35,6 +35,7 @@ export class SystemDomainModule {
             ],
             providers: [
                 SystemAssetRepository,
+                SystemAssetImageProcessor,
                 S3SystemAssetStorage,
                 {
                     provide: SystemAssetStorageSettings,
@@ -45,7 +46,7 @@ export class SystemDomainModule {
                     },
                 },
             ],
-            exports: [SystemAssetRepository, S3SystemAssetStorage],
+            exports: [SystemAssetRepository, S3SystemAssetStorage, SystemAssetImageProcessor],
         };
     }
 }

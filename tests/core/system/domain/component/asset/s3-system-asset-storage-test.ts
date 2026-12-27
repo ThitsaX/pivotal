@@ -3,7 +3,7 @@
 import * as assert from 'node:assert/strict';
 import {describe, it, TestContext} from 'node:test';
 import {DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client} from '@aws-sdk/client-s3';
-import {S3SystemAssetStorage, SystemAssetKey, SystemAssetStorageSettings} from '@core/system/domain';
+import {S3SystemAssetStorage, SystemAssetFormats, SystemAssetKey, SystemAssetStorageSettings} from '@core/system/domain';
 
 function createStorage(t: TestContext) {
     const settings = new SystemAssetStorageSettings(true, 'pivotal', {region: 'us-east-1'});
@@ -17,9 +17,9 @@ describe('S3SystemAssetStorage', () => {
         const storage = createStorage(t);
         const send = t.mock.method(S3Client.prototype, 'send', async () => ({}));
         const bytes = Buffer.from('image');
-        const logo = await storage.upload(SystemAssetKey.PORTAL_LOGO, bytes, 'image/png');
-        const next = await storage.upload(SystemAssetKey.PORTAL_LOGO, bytes, 'image/png');
-        const icon = await storage.upload(SystemAssetKey.PORTAL_FAVICON, bytes, 'image/x-icon');
+        const logo = await storage.upload({assetKey: SystemAssetKey.PORTAL_LOGO, bytes, ...SystemAssetFormats.png});
+        const next = await storage.upload({assetKey: SystemAssetKey.PORTAL_LOGO, bytes, ...SystemAssetFormats.png});
+        const icon = await storage.upload({assetKey: SystemAssetKey.PORTAL_FAVICON, bytes, ...SystemAssetFormats.ico});
         assert.match(logo, /^system-assets\/portal-logo\/[0-7][0-9A-HJKMNP-TV-Z]{25}\.png$/);
         assert.notEqual(logo, next);
         assert.match(icon, /^system-assets\/portal-favicon\/[0-7][0-9A-HJKMNP-TV-Z]{25}\.ico$/);
@@ -28,6 +28,21 @@ describe('S3SystemAssetStorage', () => {
         assert.deepEqual(command.input, {
             Bucket: 'pivotal', Key: logo, Body: bytes, ContentType: 'image/png', ContentLength: bytes.length,
         });
+    });
+
+    it('keeps the Microsoft ICO content type when uploading a favicon', async (t) => {
+        const storage = createStorage(t);
+        const send = t.mock.method(S3Client.prototype, 'send', async () => ({}));
+        const key = await storage.upload({
+            assetKey: SystemAssetKey.PORTAL_FAVICON,
+            bytes: Buffer.from('icon'),
+            ...SystemAssetFormats.ico,
+            contentType: 'image/vnd.microsoft.icon',
+        });
+        assert.ok(key.endsWith('.ico'));
+        const command = send.mock.calls[0].arguments[0];
+        assert.ok(command instanceof PutObjectCommand);
+        assert.equal(command.input.ContentType, 'image/vnd.microsoft.icon');
     });
 
     it('downloads an asset using its stored object key', async (t) => {
@@ -77,7 +92,7 @@ describe('S3SystemAssetStorage', () => {
             new SystemAssetStorageSettings(true, '', {})]) {
             const storage = new S3SystemAssetStorage(settings);
             assert.equal(storage.enabled, false);
-            await assert.rejects(storage.upload(SystemAssetKey.PORTAL_LOGO, Buffer.alloc(1), 'image/png'), /disabled/);
+            await assert.rejects(storage.upload({assetKey: SystemAssetKey.PORTAL_LOGO, bytes: Buffer.alloc(1), ...SystemAssetFormats.png}), /disabled/);
             await assert.rejects(storage.download('key'), /disabled/);
             await assert.rejects(storage.delete('key'), /disabled/);
         }

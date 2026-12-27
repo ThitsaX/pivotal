@@ -3,4 +3,4 @@
 export * from './domain.module';
 export * from './model';
 export * from './repository';
-export * from './storage';
+export * from './component';
