@@ -3,6 +3,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ReportDownloadSettings } from '@core/audit/domain';
+import { SystemAssetStorageSettings } from '@core/system/domain';
 import { CentralLedgerAxiosParams } from '@shared/central-ledger';
 import { TypeOrmSettings } from '@shared/typeorm';
 import { DfspCertificateIssuer } from '@core/participant/domain';
@@ -187,6 +188,36 @@ export class WebPivotalSettings implements WebPivotalModule.RequiredSettings {
             this.readOptionalValue('REPORT_S3_PREFIX') ?? 'reports/',
             this.readOptionalPositiveInteger('REPORT_S3_PRESIGNED_URL_TTL_SECONDS') ?? 900,
         );
+    }
+
+    systemAssetStorageSettings(): SystemAssetStorageSettings {
+        const s3 = this.reportDownloadSettings();
+        const storage = new SystemAssetStorageSettings(
+            s3.s3Enabled,
+            s3.s3Bucket.trim(),
+            {
+                region: s3.s3Region,
+                forcePathStyle: s3.s3ForcePathStyle,
+                endpoint: s3.s3Endpoint.trim() || undefined,
+                credentials: s3.s3AccessKeyId.trim() && s3.s3SecretAccessKey.trim()
+                    ? {accessKeyId: s3.s3AccessKeyId, secretAccessKey: s3.s3SecretAccessKey}
+                    : undefined,
+            },
+            this.readOptionalValue('SYSTEM_ASSET_S3_PREFIX'),
+        );
+        return this.checkAssetPrefix(storage, s3.s3Prefix);
+    }
+
+    private checkAssetPrefix(storage: SystemAssetStorageSettings, reports: string): SystemAssetStorageSettings {
+        const reportPrefix = reports.trim().replace(/\/+$/, '') + '/';
+        if (storage.enabled && storage.prefix.startsWith(reportPrefix)) {
+            new Logger(WebPivotalSettings.name).warn(
+                'Portal asset storage disabled because SYSTEM_ASSET_S3_PREFIX matches or falls under REPORT_S3_PREFIX. ' +
+                'Choose a separate asset prefix. Report storage is unchanged.',
+            );
+            return new SystemAssetStorageSettings(false, storage.bucket, storage.clientOptions, storage.prefix);
+        }
+        return storage;
     }
 
     private readRequiredValue(name: string): string {

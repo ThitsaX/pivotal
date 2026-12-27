@@ -6,6 +6,7 @@ import {DbTarget, TypeOrmModule} from '@shared/typeorm';
 import {SystemAsset} from './model';
 import {SystemAssetRepository} from './repository';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './repository/pivotal-connection-name';
+import {S3SystemAssetStorage, SystemAssetStorageSettings} from './storage';
 
 @Module({})
 export class SystemDomainModule {
@@ -14,6 +15,7 @@ export class SystemDomainModule {
         return {
             module: SystemDomainModule,
             imports: [
+                ...(asyncOptions.imports ?? []),
                 TypeOrmModule.forRootAsync({
                     connectionName: PIVOTAL_DB_WRITE_CONNECTION_NAME,
                     target: DbTarget.Write,
@@ -31,8 +33,19 @@ export class SystemDomainModule {
                 NestJsTypeOrmModule.forFeature([SystemAsset], PIVOTAL_DB_WRITE_CONNECTION_NAME),
                 NestJsTypeOrmModule.forFeature([SystemAsset], PIVOTAL_DB_READ_CONNECTION_NAME),
             ],
-            providers: [SystemAssetRepository],
-            exports: [SystemAssetRepository],
+            providers: [
+                SystemAssetRepository,
+                S3SystemAssetStorage,
+                {
+                    provide: SystemAssetStorageSettings,
+                    inject: asyncOptions.inject ?? [],
+                    useFactory: async (...args: any[]): Promise<SystemAssetStorageSettings> => {
+                        const settings = await asyncOptions.useFactory(...args);
+                        return settings.systemAssetStorageSettings();
+                    },
+                },
+            ],
+            exports: [SystemAssetRepository, S3SystemAssetStorage],
         };
     }
 }
@@ -40,6 +53,7 @@ export class SystemDomainModule {
 export namespace SystemDomainModule {
 
     export interface RequiredSettings extends TypeOrmModule.RequiredSettings {
+        systemAssetStorageSettings(): SystemAssetStorageSettings;
     }
 
     export type AsyncOptions = {
