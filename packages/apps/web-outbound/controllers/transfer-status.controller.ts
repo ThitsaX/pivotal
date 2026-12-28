@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
-import {Controller, Get, Headers, Inject, Param} from '@nestjs/common';
+import {Controller, Get, Headers, Inject, Logger, Param} from '@nestjs/common';
 import {QueryBus} from '@nestjs/cqrs';
 import {GetTransferStatusQuery} from '@core/outbound/domain';
 import {FspiopErrors, FspiopException, FspiopHeaders, FspiopUserMessages} from '@shared/fspiop';
 import {MdcContext} from '@shared/foundation';
 import {SignedTransferStatus} from '../component';
+import {stringifyForLog} from '../component/request-log';
 
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 @SignedTransferStatus()
 @Controller('secured/transferStatus')
 export class TransferStatusController {
+
+    private readonly logger = new Logger(TransferStatusController.name);
 
     constructor(
         @Inject(QueryBus)
@@ -29,15 +32,22 @@ export class TransferStatusController {
 
         return MdcContext.run(
             {[MdcContext.TRANSFER_ID]: transferId},
-            () => this.queryBus.execute(
-                new GetTransferStatusQuery(
-                    new GetTransferStatusQuery.Input(
-                        transferId,
-                        requesterFspId,
-                        FspiopUserMessages.resolveLanguage(process.env['ERROR_MESSAGE_LANGUAGE']),
+            async () => {
+                const output: GetTransferStatusQuery.Output = await this.queryBus.execute(
+                    new GetTransferStatusQuery(
+                        new GetTransferStatusQuery.Input(
+                            transferId,
+                            requesterFspId,
+                            FspiopUserMessages.resolveLanguage(process.env['ERROR_MESSAGE_LANGUAGE']),
+                        ),
                     ),
-                ),
-            ),
+                );
+
+                this.logger.log(
+                    `Get TransferStatus Response for TransferId ${transferId} : ${stringifyForLog(output)}`,
+                );
+                return output;
+            },
         );
     }
 

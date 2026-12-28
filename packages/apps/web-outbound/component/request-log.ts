@@ -2,9 +2,12 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 
 const UNKNOWN = 'unknown';
-const POST_SEND_MONEY_PATH = '/secured/sendmoney';
+// Match Express routes without changing the original URL or captured identifiers.
+export const POST_SEND_MONEY_PATH = /^\/secured\/sendmoney\/?$/i;
+export const PUT_SEND_MONEY_PATH = /^\/secured\/sendmoney\/([^/?]+)\/?$/i;
+export const TRANSFER_STATUS_PATH = /^\/secured\/transferStatus(?:\/([^/?]+))?\/?$/i;
+
 const REGISTER_MSISDN_PATH = '/secured/registry/msisdn';
-const PUT_SEND_MONEY_PATH = /^\/secured\/sendmoney\/([^/?]+)$/;
 const AUTHORIZATION_HEADER = 'authorization';
 
 const REDACTED_FIELDS: ReadonlySet<string> = new Set([
@@ -122,7 +125,7 @@ export const formatRequestBodyLog = (
     const normalizedMethod = method.toUpperCase();
     const normalizedPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
 
-    if (normalizedMethod === 'POST' && normalizedPath === POST_SEND_MONEY_PATH) {
+    if (normalizedMethod === 'POST' && POST_SEND_MONEY_PATH.test(normalizedPath)) {
         return formatSendMoneyRequestLog(body);
     }
 
