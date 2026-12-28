@@ -24,6 +24,7 @@ import {
     PermissionsAdminController,
     RolePresetsAdminController,
     RolesAdminController,
+    SystemAssetsController,
     TransactionReportsAuditController,
     TransactionsAuditController,
     UpdateAccessKeyController,
@@ -75,6 +76,7 @@ export class WebPivotalModule {
             controllers: [
                 AuthController,
                 MeController,
+                SystemAssetsController,
                 HealthController,
                 OnboardFspController,
                 AddFspCurrencyController,
