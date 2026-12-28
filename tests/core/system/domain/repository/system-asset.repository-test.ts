@@ -2,7 +2,7 @@
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import type {Repository} from 'typeorm';
+import {In, type Repository} from 'typeorm';
 import {DbTarget} from '@shared/typeorm';
 import {SystemAsset, SystemAssetKey, SystemAssetRepository} from '@core/system/domain';
 
@@ -29,6 +29,20 @@ describe('SystemAssetRepository.findByAssetKey', () => {
 
         assert.equal(await repository.findByAssetKey(PORTAL_FAVICON, DbTarget.Write), asset);
         assert.deepEqual(findOne.mock.calls[0].arguments, [{where: {assetKey: PORTAL_FAVICON}}]);
+    });
+});
+
+describe('SystemAssetRepository.findByAssetKeys', () => {
+    it('reads only the requested asset and object keys from the writer', async t => {
+        const find = t.mock.fn(async () => []);
+        const repository = createRepository({find});
+
+        await repository.findByAssetKeys([PORTAL_LOGO, PORTAL_FAVICON]);
+
+        assert.deepEqual(find.mock.calls[0].arguments, [{
+            select: {assetKey: true, objectKey: true},
+            where: {assetKey: In([PORTAL_LOGO, PORTAL_FAVICON])},
+        }]);
     });
 });
 

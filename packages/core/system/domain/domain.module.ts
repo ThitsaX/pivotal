@@ -5,6 +5,7 @@ import {CqrsModule} from '@nestjs/cqrs';
 import {TypeOrmModule as NestJsTypeOrmModule} from '@nestjs/typeorm';
 import {DbTarget, TypeOrmModule} from '@shared/typeorm';
 import {DeleteSystemAssetHandler, UploadSystemAssetHandler} from './command';
+import {GetSystemAssetHandler, GetSystemAssetVersionsHandler} from './query';
 import {SystemAsset} from './model';
 import {SystemAssetRepository} from './repository';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './repository/pivotal-connection-name';
@@ -39,6 +40,8 @@ export class SystemDomainModule {
             providers: [
                 UploadSystemAssetHandler,
                 DeleteSystemAssetHandler,
+                GetSystemAssetHandler,
+                GetSystemAssetVersionsHandler,
                 SystemAssetRepository,
                 SystemAssetService,
                 SystemAssetImageProcessor,

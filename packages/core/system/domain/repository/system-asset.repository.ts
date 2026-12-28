@@ -3,7 +3,7 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DbTarget} from '@shared/typeorm';
-import {Repository} from 'typeorm';
+import {In, Repository} from 'typeorm';
 import {SystemAsset, SystemAssetKey} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
@@ -23,6 +23,14 @@ export class SystemAssetRepository {
     findByAssetKey(assetKey: SystemAssetKey, target: DbTarget = DbTarget.Read): Promise<SystemAsset | null> {
         const repository = target === DbTarget.Write ? this.writeRepository : this.readRepository;
         return repository.findOne({where: {assetKey}});
+    }
+
+    // A refresh immediately after replacement must see the committed object keys.
+    findByAssetKeys(keys: readonly SystemAssetKey[]): Promise<Pick<SystemAsset, 'assetKey' | 'objectKey'>[]> {
+        return this.writeRepository.find({
+            select: {assetKey: true, objectKey: true},
+            where: {assetKey: In(keys)},
+        });
     }
 
     async replaceMany(assets: readonly AssetReplacement[], userId: string): Promise<string[]> {

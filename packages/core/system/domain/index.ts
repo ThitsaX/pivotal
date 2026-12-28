@@ -5,3 +5,4 @@ export * from './model';
 export * from './repository';
 export * from './component';
 export * from './command';
+export * from './query';
