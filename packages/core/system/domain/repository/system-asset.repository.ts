@@ -7,6 +7,8 @@ import {Repository} from 'typeorm';
 import {SystemAsset, SystemAssetKey} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
+export type AssetReplacement = Pick<SystemAsset, 'assetKey' | 'fileName' | 'objectKey' | 'contentType' | 'fileSize'>;
+
 @Injectable()
 export class SystemAssetRepository {
 
@@ -23,7 +25,38 @@ export class SystemAssetRepository {
         return repository.findOne({where: {assetKey}});
     }
 
-    save(asset: SystemAsset): Promise<SystemAsset> {
-        return this.writeRepository.save(asset);
+    async replaceMany(assets: readonly AssetReplacement[], userId: string): Promise<string[]> {
+        return this.writeRepository.manager.transaction(async em => {
+            const previousKeys: string[] = [];
+            for (const asset of assets) {
+                const current = await em.findOne(SystemAsset, {where: {assetKey: asset.assetKey}});
+                if (current && current.objectKey !== asset.objectKey) {
+                    previousKeys.push(current.objectKey);
+                }
+
+                const row = em.create(SystemAsset, {
+                    ...current,
+                    ...asset,
+                    createdBy: current?.createdBy ?? userId,
+                    updatedBy: userId,
+                });
+                await em.save(row);
+            }
+            return previousKeys;
+        });
+    }
+
+    async deleteMany(assetKeys: readonly SystemAssetKey[]): Promise<string[]> {
+        return this.writeRepository.manager.transaction(async em => {
+            const previousKeys: string[] = [];
+            for (const assetKey of assetKeys) {
+                const current = await em.findOne(SystemAsset, {where: {assetKey}});
+                if (current) {
+                    await em.delete(SystemAsset, current.id);
+                    previousKeys.push(current.objectKey);
+                }
+            }
+            return previousKeys;
+        });
     }
 }

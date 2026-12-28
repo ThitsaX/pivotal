@@ -1,43 +1,89 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import * as assert from 'node:assert/strict';
-import {describe, it, TestContext} from 'node:test';
-import {DataSource} from 'typeorm';
+import {describe, it} from 'node:test';
+import type {Repository} from 'typeorm';
 import {DbTarget} from '@shared/typeorm';
 import {SystemAsset, SystemAssetKey, SystemAssetRepository} from '@core/system/domain';
 
-function createRepository(t: TestContext) {
-    const asset = new SystemAsset();
-    asset.assetKey = SystemAssetKey.PORTAL_FAVICON;
-    const createStore = () => new DataSource({type: 'mysql'}).getRepository(SystemAsset);
-    const reader = createStore();
-    const writer = createStore();
-    const read = t.mock.method(reader, 'findOne', async () => null);
-    const writeLookup = t.mock.method(writer, 'findOne', async () => asset);
-    const save = t.mock.method(writer, 'save', async (value: SystemAsset) => value);
-    const repository = new SystemAssetRepository(writer, reader);
-    return {asset, read, writeLookup, save, repository};
+const {PORTAL_LOGO, PORTAL_FAVICON} = SystemAssetKey;
+
+function createRepository(writer: object, reader: object = {}) {
+    return new SystemAssetRepository(writer as Repository<SystemAsset>, reader as Repository<SystemAsset>);
 }
 
-describe('SystemAssetRepository', () => {
-    it('looks up the requested asset key on the reader by default', async t => {
-        const {asset, read, writeLookup, repository} = createRepository(t);
-        assert.equal(await repository.findByAssetKey(asset.assetKey), null);
-        assert.deepEqual(read.mock.calls[0].arguments, [{where: {assetKey: asset.assetKey}}]);
-        assert.equal(writeLookup.mock.callCount(), 0);
+describe('SystemAssetRepository.findByAssetKey', () => {
+    it('uses the reader by default', async t => {
+        const findOne = t.mock.fn(async () => null);
+        const repository = createRepository({}, {findOne});
+
+        assert.equal(await repository.findByAssetKey(PORTAL_LOGO), null);
+        assert.deepEqual(findOne.mock.calls[0].arguments, [{where: {assetKey: PORTAL_LOGO}}]);
     });
 
-    it('looks up the requested asset key on the writer when explicitly requested', async t => {
-        const {asset, read, writeLookup, repository} = createRepository(t);
-        assert.equal(await repository.findByAssetKey(asset.assetKey, DbTarget.Write), asset);
-        assert.deepEqual(writeLookup.mock.calls[0].arguments, [{where: {assetKey: asset.assetKey}}]);
-        assert.equal(read.mock.callCount(), 0);
+    it('uses the writer when explicitly requested', async t => {
+        const asset = new SystemAsset();
+        asset.assetKey = PORTAL_FAVICON;
+        const findOne = t.mock.fn(async () => asset);
+        const repository = createRepository({findOne});
+
+        assert.equal(await repository.findByAssetKey(PORTAL_FAVICON, DbTarget.Write), asset);
+        assert.deepEqual(findOne.mock.calls[0].arguments, [{where: {assetKey: PORTAL_FAVICON}}]);
+    });
+});
+
+describe('System asset transactions', () => {
+    const logo = {
+        assetKey: PORTAL_LOGO, objectKey: 'new.png', fileName: 'logo.png',
+        fileSize: '123', contentType: 'image/png',
+    };
+    const current = {id: '11', createdBy: '10', assetKey: PORTAL_LOGO, objectKey: 'old.png'};
+
+    function setup() {
+        const state = {transactions: 0, saved: [] as Partial<SystemAsset>[], deleted: [] as string[]};
+        const manager = {
+            async findOne(_entity: typeof SystemAsset, options: {where: {assetKey: SystemAssetKey}}) {
+                return options.where.assetKey === PORTAL_LOGO ? current : null;
+            },
+            create: (_entity: typeof SystemAsset, data: Partial<SystemAsset>) => data,
+            async save(row: Partial<SystemAsset>) {
+                state.saved.push(row);
+            },
+            async delete(entity: typeof SystemAsset, id: string) {
+                assert.equal(entity, SystemAsset);
+                state.deleted.push(id);
+            },
+        };
+        async function transaction(run: (em: typeof manager) => Promise<string[]>) {
+            state.transactions++;
+            return run(manager);
+        }
+
+        const repository = createRepository({manager: {transaction}});
+        return {repository, state};
+    }
+
+    it('replaces both assets in one transaction and returns only the replaced object key', async () => {
+        const {repository, state} = setup();
+        const icon = {...logo, assetKey: PORTAL_FAVICON, objectKey: 'icon.png'};
+
+        const previousKeys = await repository.replaceMany([logo, icon], '42');
+
+        assert.deepEqual(previousKeys, ['old.png']);
+        assert.equal(state.transactions, 1);
+        assert.deepEqual(state.saved, [
+            {...logo, id: '11', createdBy: '10', updatedBy: '42'},
+            {...icon, createdBy: '42', updatedBy: '42'},
+        ]);
     });
 
-    it('saves the supplied asset through the writer', async t => {
-        const {asset, save, repository} = createRepository(t);
-        assert.equal(await repository.save(asset), asset);
-        assert.equal(save.mock.callCount(), 1);
-        assert.equal(save.mock.calls[0].arguments[0], asset);
+    it('deletes existing assets and skips missing records', async () => {
+        const {repository, state} = setup();
+
+        const previousKeys = await repository.deleteMany([PORTAL_LOGO, PORTAL_FAVICON]);
+
+        assert.deepEqual(previousKeys, ['old.png']);
+        assert.equal(state.transactions, 1);
+        assert.deepEqual(state.deleted, ['11']);
     });
 });
