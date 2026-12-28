@@ -3,7 +3,13 @@
 import {Injectable, Logger, NestMiddleware} from '@nestjs/common';
 import {NextFunction, Request, Response} from 'express';
 import {MdcContext} from '@shared/foundation';
-import {formatRequestBodyLog, formatRequestHeadersLog} from './request-log';
+import {
+    formatRequestBodyLog,
+    formatRequestHeadersLog,
+    POST_SEND_MONEY_PATH,
+    PUT_SEND_MONEY_PATH,
+    TRANSFER_STATUS_PATH,
+} from './request-log';
 
 interface SendMoneyRequestBody {
     from?: {idValue?: unknown};
@@ -12,12 +18,6 @@ interface SendMoneyRequestBody {
 /** Logs headers and route-specific request bodies before guards run. */
 @Injectable()
 export class RequestLogMiddleware implements NestMiddleware {
-
-    private static readonly POST_SEND_MONEY_PATH = '/secured/sendmoney';
-
-    private static readonly SEND_MONEY_TRANSFER_PATH = /^\/secured\/sendmoney\/([^/?]+)$/;
-
-    private static readonly TRANSFER_STATUS_PATH = /^\/secured\/transferStatus\/([^/?]+)$/;
 
     private readonly logger = new Logger(RequestLogMiddleware.name);
 
@@ -45,7 +45,7 @@ export class RequestLogMiddleware implements NestMiddleware {
         const method = request.method.toUpperCase();
         const path = request.path;
 
-        if (method === 'POST' && path === RequestLogMiddleware.POST_SEND_MONEY_PATH) {
+        if (method === 'POST' && POST_SEND_MONEY_PATH.test(path)) {
             const body = (request.body ?? {}) as SendMoneyRequestBody;
             const idValue = body.from?.idValue;
 
@@ -54,15 +54,15 @@ export class RequestLogMiddleware implements NestMiddleware {
             };
         }
 
-        const sendMoneyMatch = RequestLogMiddleware.SEND_MONEY_TRANSFER_PATH.exec(path);
+        const sendMoneyMatch = PUT_SEND_MONEY_PATH.exec(path);
 
         if (sendMoneyMatch != null) {
             return {[MdcContext.TRANSFER_ID]: sendMoneyMatch[1]};
         }
 
-        const transferStatusMatch = RequestLogMiddleware.TRANSFER_STATUS_PATH.exec(path);
+        const transferStatusMatch = TRANSFER_STATUS_PATH.exec(path);
 
-        if (transferStatusMatch != null) {
+        if (transferStatusMatch?.[1] != null) {
             return {[MdcContext.TRANSFER_ID]: transferStatusMatch[1]};
         }
 

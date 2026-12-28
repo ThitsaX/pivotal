@@ -90,6 +90,14 @@ describe('OutboundExceptionFilter - Post Send Money error logging', () => {
         logged = captureErrorLogs();
     });
 
+    it('matches mixed-case POST paths without Express route metadata', () => {
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.INVALID_SIGNATURE, 'Invalid signature'),
+            makeHost({status: null, body: null}, {method: 'POST', path: '/SECURED/SendMoney/', body: SEND_MONEY_BODY}),
+        );
+        assert.equal(sendMoneyErrorLines(logged).length, 1);
+    });
+
     // Every row below is an error response a Post Send Money call can return. Only the
     // first reached the log before this fix; the rest fell through the diagnostics gate.
     const cases: ReadonlyArray<{name: string; code: string; exception: () => unknown}> = [
@@ -268,6 +276,14 @@ describe('OutboundExceptionFilter - Get TransferStatus error logging', () => {
         assert.equal(lines[0]!.transferId, TRANSFER_ID);
         assert.match(lines[0]!.line, new RegExp(`^Get TransferStatus error response for TransferId ${TRANSFER_ID}: errorCode=${code}\\b`));
         assert.equal(captured.body?.statusCode, code);
+    });
+
+    it('preserves the transfer ID on mixed-case GET paths with a trailing slash', () => {
+        new OutboundExceptionFilter().catch(
+            new FspiopException(FspiopErrors.INVALID_SIGNATURE, 'Invalid signature'),
+            makeHost({status: null, body: null}, {method: 'GET', path: `/SECURED/TransferSTATUS/${TRANSFER_ID}/`}),
+        );
+        assert.deepEqual(transferStatusLines().map(({transferId}) => transferId), [TRANSFER_ID]);
     });
 
     it('logs a malformed transfer ID from the path, which the controller never reached', () => {

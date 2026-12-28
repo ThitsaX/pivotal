@@ -4,7 +4,7 @@ import { ArgumentsHost, BadRequestException, Catch, ExceptionFilter, Logger } fr
 import { Request, Response } from 'express';
 import { ExtensionList, FspiopException, FspiopStatusTranslator, FspiopUserMessages, ErrorMessageLanguage } from '@shared/fspiop';
 import { OutboundValidationErrorResponse, isOutboundValidationErrorResponse } from './outbound-validation-error';
-import { stringifyForLog, toSendMoneyIdentifiers } from './request-log';
+import { POST_SEND_MONEY_PATH, stringifyForLog, toSendMoneyIdentifiers, TRANSFER_STATUS_PATH } from './request-log';
 import { MdcContext } from '@shared/foundation';
 
 interface LoggableErrorResponse {
@@ -39,10 +39,6 @@ export class OutboundErrorInformation {
 
 @Catch()
 export class OutboundExceptionFilter implements ExceptionFilter {
-
-    private static readonly SEND_MONEY_PATH = '/secured/sendmoney';
-
-    private static readonly TRANSFER_STATUS_PATH = /^\/secured\/transferStatus(?:\/([^/?]+))?\/?$/;
 
     private readonly logger = new Logger(OutboundExceptionFilter.name);
     constructor(
@@ -133,7 +129,7 @@ export class OutboundExceptionFilter implements ExceptionFilter {
             return undefined;
         }
 
-        const match = OutboundExceptionFilter.TRANSFER_STATUS_PATH.exec(request.path);
+        const match = TRANSFER_STATUS_PATH.exec(request.path);
 
         return match == null ? undefined : {transferId: match[1]};
     }
@@ -150,7 +146,7 @@ export class OutboundExceptionFilter implements ExceptionFilter {
 
         const path = request.route?.path ?? request.path;
 
-        return path === OutboundExceptionFilter.SEND_MONEY_PATH;
+        return POST_SEND_MONEY_PATH.test(path);
     }
 
     private static toFspiopException(exception: unknown): FspiopException {
