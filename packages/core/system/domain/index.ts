@@ -4,3 +4,4 @@ export * from './domain.module';
 export * from './model';
 export * from './repository';
 export * from './component';
+export * from './command';
