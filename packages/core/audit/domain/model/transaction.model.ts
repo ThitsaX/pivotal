@@ -8,6 +8,7 @@ import {
     TransferState,
 } from '@shared/fspiop';
 import {Column, Entity, Index, PrimaryGeneratedColumn} from 'typeorm';
+import {DisputeResolution, DisputeStatus, DisputeType} from '../dispute/dispute-workflow';
 
 const DECIMAL_TRANSFORMER = {
     to(value: number | null): number | null {
@@ -164,6 +165,33 @@ export class Transaction {
     @Column({type: 'boolean', name: 'possible_dispute', default: false})
     public possibleDispute!: boolean;
 
+    @Column({type: 'boolean', name: 'payee_dispute', default: false})
+    public payeeDispute!: boolean;
+
+    @Column({type: 'boolean', name: 'payer_dispute', default: false})
+    public payerDispute!: boolean;
+
+    @Column({type: 'varchar', length: 40, name: 'dispute_resolution_status', nullable: true})
+    public disputeResolutionStatus!: DisputeStatus | null;
+
+    @Column({type: 'varchar', length: 32, name: 'dispute_resolution', nullable: true})
+    public disputeResolution!: DisputeResolution | null;
+
+    @Column({type: 'varchar', length: 32, name: 'dispute_type', nullable: true})
+    public disputeType!: DisputeType | null;
+
+    @Column({type: 'datetime', name: 'dispute_waiting_at', precision: 3, nullable: true})
+    public disputeWaitingAt!: Date | null;
+
+    @Column({type: 'int', unsigned: true, name: 'dispute_version', default: 0})
+    public disputeVersion!: number;
+
+    @Column({type: 'bigint', name: 'dispute_submitted_by', nullable: true})
+    public disputeSubmittedBy!: string | null;
+
+    @Column({type: 'varchar', length: 64, name: 'dispute_submitted_fsp_id', nullable: true})
+    public disputeSubmittedFspId!: string | null;
+
     @Column({type: 'boolean', name: 'error', default: false})
     public error!: boolean;
 
@@ -272,8 +300,17 @@ export class Transaction {
     @Column({type: 'datetime', name: 'patch_requested_at', nullable: true})
     public patchRequestedAt!: Date | null;
 
+    @Column({type: 'datetime', precision: 6, name: 'patch_last_requested_at', nullable: true})
+    public patchLastRequestedAt!: Date | null;
+
     @Column({type: 'datetime', name: 'patch_responded_at', nullable: true})
     public patchRespondedAt!: Date | null;
+
+    @Column({type: 'datetime', precision: 6, name: 'patch_failed_at', nullable: true})
+    public patchFailedAt!: Date | null;
+
+    @Column({type: 'datetime', precision: 6, name: 'patch_succeeded_at', nullable: true})
+    public patchSucceededAt!: Date | null;
 
     @Column({type: 'json', name: 'patch_request', nullable: true})
     public patchRequest!: unknown | null;

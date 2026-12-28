@@ -53,7 +53,7 @@ const variant = computed((): string => {
         return 'quotes';
     }
 
-    if (props.item.includes('transfers')) {
+    if (props.item === 'disputes' || props.item.includes('transfers')) {
         return 'transfers';
     }
 

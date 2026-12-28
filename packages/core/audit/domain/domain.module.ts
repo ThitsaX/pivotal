@@ -5,6 +5,7 @@ import {CqrsModule} from '@nestjs/cqrs';
 import {TypeOrmModule as NestJsTypeOrmModule} from '@nestjs/typeorm';
 import {CentralLedgerAxios, CentralLedgerAxiosParams, CentralLedgerFacade} from '@shared/central-ledger';
 import {DbTarget, TypeOrmModule} from '@shared/typeorm';
+import {DisputeRepository} from './dispute/dispute.repository';
 import {
     AuditPartiesErrorHandler,
     AuditPartiesRequestHandler,
@@ -48,7 +49,7 @@ import {
 
 const Entities = [Transaction, ReportDownloadRequest, ReportDownloadRequestParam];
 
-const Repositories = [TransactionRepository, TransactionRollupRepository, ReportDownloadRepository];
+const Repositories = [TransactionRepository, TransactionRollupRepository, ReportDownloadRepository, DisputeRepository];
 
 const CommandHandlers = [
     AuditPartiesErrorHandler,

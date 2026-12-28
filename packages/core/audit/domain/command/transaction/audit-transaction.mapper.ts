@@ -342,6 +342,7 @@ export class AuditTransactionMapper {
             transactionStartedAt: occurredAt,
             error: false,
             patchRespondedAt: occurredAt,
+            patchSucceededAt: input.gateway === TransactionMessage.InvocationGateway.Connector ? occurredAt : null,
             patchRequest: input.request,
             payeeHomeTransactionId: input.payeeHomeTransactionId ?? null,
             createdAt: occurredAt,
@@ -361,6 +362,7 @@ export class AuditTransactionMapper {
             error: input.error != null,
             possibleDispute: input.error != null,
             patchRespondedAt: occurredAt,
+            patchFailedAt: input.error != null ? occurredAt : null,
             patchError: input.error,
             createdAt: occurredAt,
         };

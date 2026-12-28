@@ -69,7 +69,7 @@ export const getCriteriaSections = (fields: FilterField[]): CriteriaSection[] =>
             continue;
         }
 
-        if (field.key === 'error' || field.key === 'dispute') {
+        if (field.key === 'error' || field.key.toLowerCase().includes('dispute')) {
             sectionMap.get('status')?.fields.push(field);
             continue;
         }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {PartyIdType, TransactionScenario} from '@shared/fspiop';
+import {DisputeResolution, DisputeStatus, DisputeType} from '../dispute/dispute-workflow';
 
 export class FindTransactionsQuery {
     constructor(public readonly input: FindTransactionsQuery.Input) {
@@ -45,8 +46,20 @@ export namespace FindTransactionsQuery {
             public readonly transactionStartAt?: DateRange,
             public readonly error?: boolean,
             public readonly dispute?: boolean,
+            public readonly disputeFilters?: DisputeFilters,
         ) {
         }
+    }
+
+    export interface DisputeFilters {
+        transferContains?: string;
+        transferIds?: string[];
+        payeeDispute?: boolean;
+        payerDispute?: boolean;
+        status?: DisputeStatus | 'open' | 'all';
+        statuses?: DisputeStatus[];
+        resolution?: DisputeResolution;
+        type?: DisputeType;
     }
 
     export class DateRange {
@@ -96,6 +109,7 @@ export namespace FindTransactionsQuery {
     export namespace Order {
 
         export enum Column {
+            DisputeWaitingAt = 'disputeWaitingAt',
             CorrelationId = 'correlationId',
             TransactionStartAt = 'transactionStartAt',
             TransactionCompletedAt = 'transactionCompletedAt',

@@ -7,3 +7,6 @@ export * from './model';
 export * from './repository';
 export * from './component';
 export * from './reporting';
+export * from './dispute/dispute.repository';
+export * from './dispute/dispute.scheduler';
+export * from './dispute/dispute-workflow';

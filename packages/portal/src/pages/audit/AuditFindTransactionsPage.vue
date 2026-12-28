@@ -11,6 +11,7 @@ import {
     type LocationQueryValue,
 } from 'vue-router';
 import {apiClient} from '../../api/client';
+import DisputeCasePanel from '../../components/DisputeCasePanel.vue';
 import PageSizeDialog from '../../components/PageSizeDialog.vue';
 import PaginationInfoBar from '../../components/PaginationInfoBar.vue';
 import PrettyJsonViewer from '../../components/PrettyJsonViewer.vue';
@@ -19,6 +20,7 @@ import StatusDialog from '../../components/StatusDialog.vue';
 import TimeZoneSelector from '../../components/TimeZoneSelector.vue';
 import { useReportDownloadState } from '../../composables/useDownloadReportState';
 import {fetchAuditFspOptions, type AuditFspOption} from '../../modules/audit/fsp-options-api';
+import {disputeBadge, type DisputeCase} from '../../modules/audit/disputes';
 import {authStore} from '../../stores/auth.store';
 import {
     getCriteriaSections,
@@ -132,6 +134,10 @@ const lastRequestedUrl = ref<string>('');
 const lastLoadedAt = ref<string | null>(null);
 const isSearchFormVisible = ref(true);
 const selectedTransaction = ref<{title: string; record: Record<string, unknown>} | null>(null);
+const disputeTransferId = computed(() => {
+    const id = selectedTransaction.value?.record.transferId ?? selectedTransaction.value?.record.correlationId;
+    return typeof id === 'string' ? id : null;
+});
 const transactionDetailsLoading = ref(false);
 const transactionDetailsError = ref<string | null>(null);
 const activeDetailsTab = ref<'parties' | 'quotes' | 'transfers'>('parties');
@@ -1395,6 +1401,8 @@ const getDetailAmountRows = (record: Record<string, unknown>): Array<{label: str
 
 const STATUS_BADGE_BASE_CLASS =
     'inline-flex w-[6.75rem] justify-center rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]';
+const DISPUTE_BADGE_BASE_CLASS =
+    'inline-flex max-w-[10rem] justify-center rounded-md border px-2 py-1 text-center text-[10px] font-semibold leading-4';
 
 const isTrueValue = (value: unknown): boolean => {
     return value === true || value === 'true' || value === 1 || value === '1';
@@ -1408,21 +1416,20 @@ const getStatusDisplay = (record: Record<string, unknown>): {
     showDispute: boolean;
 } => {
     const dispute = isTrueValue(record.dispute) || isTrueValue(record.possibleDispute);
+    const workflowStatus = typeof record.disputeResolutionStatus === 'string' ? record.disputeResolutionStatus : null;
     const resolved = record.disputeResolvedAt != null && record.disputeResolvedAt !== '';
-    const failed = isTrueValue(record.error) && !resolved;
+    const failed = workflowStatus == null
+        ? isTrueValue(record.error) && !resolved
+        : record.transferState === 'ABORTED' || (record.transferState !== 'COMMITTED' && isTrueValue(record.error));
 
     return {
         statusLabel: failed ? 'FAILED' : 'SUCCESS',
         statusClass: failed
             ? 'border-red-200 bg-red-50 text-red-700'
             : 'border-emerald-200 bg-emerald-50 text-emerald-700',
-        disputeLabel: resolved ? 'RESOLVED' : dispute ? 'DISPUTE' : 'NO DISPUTE',
-        disputeClass: resolved
-            ? 'border-emerald-200 bg-emerald-50 text-center text-emerald-700'
-            : dispute
-            ? 'border-red-200 bg-red-50 text-red-700'
-            : 'border-slate-200 bg-slate-50 text-slate-500',
-        showDispute: dispute || resolved,
+        disputeLabel: workflowStatus ?? (resolved ? 'PATCH recovered' : dispute ? 'Possible dispute' : 'No dispute'),
+        disputeClass: disputeBadge(workflowStatus ?? (resolved ? 'Resolved' : null)),
+        showDispute: workflowStatus != null || dispute || resolved,
     };
 };
 
@@ -1783,12 +1790,32 @@ const openDetailsModal = async (record: Record<string, unknown>): Promise<void> 
     }
 };
 
+watch(() => [route.path, route.query.details, route.query.transferId] as const, ([path, details, transferId]) => {
+    if (path === '/views/transactions' && details === '1' && typeof transferId === 'string' && canDownloadReports.value) {
+        void openDetailsModal({correlationId: transferId});
+    }
+}, {immediate: true});
+
 const closePayloadModal = (): void => {
     selectedTransaction.value = null;
     transactionDetailsLoading.value = false;
     transactionDetailsError.value = null;
     activeDetailsTab.value = 'parties';
 };
+
+function refreshDispute(record: DisputeCase | null): void {
+    if (record != null && record.transferId === disputeTransferId.value && selectedTransaction.value != null) {
+        Object.assign(selectedTransaction.value.record, {
+            payeeDispute: record.payeeDispute,
+            payerDispute: record.payerDispute,
+            disputeResolutionStatus: record.status,
+            disputeResolution: record.resolution,
+            disputeResolvedAt: record.resolvedAt,
+        });
+    }
+    void runSearch();
+    void runCount();
+}
 
 const closeRequestErrorDialog = (): void => {
     requestError.value = null;
@@ -2292,7 +2319,7 @@ const goToLastPage = (): void => {
                                                 <span
                                                     v-if="getStatusDisplay(record).showDispute"
                                                     :class="[
-                                                        STATUS_BADGE_BASE_CLASS,
+                                                        DISPUTE_BADGE_BASE_CLASS,
                                                         getStatusDisplay(record).disputeClass,
                                                     ]"
                                                 >
@@ -2588,7 +2615,7 @@ const goToLastPage = (): void => {
                                             <span
                                                 v-if="getStatusDisplay(record).showDispute"
                                                 :class="[
-                                                    STATUS_BADGE_BASE_CLASS,
+                                                    DISPUTE_BADGE_BASE_CLASS,
                                                     getStatusDisplay(record).disputeClass,
                                                 ]"
                                             >
@@ -2758,6 +2785,14 @@ const goToLastPage = (): void => {
                 </div>
 
                 <div v-else class="space-y-4">
+                    <DisputeCasePanel
+                        v-if="disputeTransferId"
+                        :key="disputeTransferId"
+                        :transfer-id="disputeTransferId"
+                        :participant-name="(id) => getFspDescription(id) || id"
+                        :time-zone="selectedTimeZone"
+                        @changed="refreshDispute"
+                    />
                     <div class="space-y-3 rounded-xl border border-accent/15 bg-white px-3 py-3">
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
                             <div class="min-w-0">
@@ -2776,8 +2811,9 @@ const goToLastPage = (): void => {
                                     {{ getStatusDisplay(selectedTransaction.record).statusLabel }}
                                 </span>
                                 <span
+                                    v-if="getStatusDisplay(selectedTransaction.record).showDispute"
                                     :class="[
-                                        STATUS_BADGE_BASE_CLASS,
+                                        DISPUTE_BADGE_BASE_CLASS,
                                         getStatusDisplay(selectedTransaction.record).disputeClass,
                                     ]"
                                 >

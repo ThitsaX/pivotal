@@ -179,10 +179,10 @@ describe('TransactionRepository', () => {
         assert.equal(resolved, true);
         assert.equal(queries.length, 1);
         assert.match(queries[0]?.sql ?? '', /UPDATE transactions/);
-        assert.match(queries[0]?.sql ?? '', /possible_dispute = 0/);
-        assert.match(queries[0]?.sql ?? '', /dispute_resolved_at = \?/);
+        assert.match(queries[0]?.sql ?? '', /possible_dispute = IF\(patch_failed_at IS NULL OR patch_failed_at <= \?, FALSE, possible_dispute\)/);
+        assert.match(queries[0]?.sql ?? '', /dispute_resolved_at = CASE\s+WHEN dispute_resolution_status IS NULL/);
         assert.match(queries[0]?.sql ?? '', /WHERE correlation_id = \?/);
-        assert.deepEqual(queries[0]?.params, [occurredAt, 'transfer-1']);
+        assert.deepEqual(queries[0]?.params, [...Array(6).fill(occurredAt), 'transfer-1']);
     });
 
     it('reports unresolved when the direct dispute update matches no transaction', async () => {

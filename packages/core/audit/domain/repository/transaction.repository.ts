@@ -5,6 +5,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {Currency, PartyIdType, TransactionInitiatorType, TransactionScenario, TransferState} from '@shared/fspiop';
 import {DbTarget} from '@shared/typeorm';
 import {Repository, SelectQueryBuilder} from 'typeorm';
+import {disputeStageOwner, DisputeStatus} from '../dispute/dispute-workflow';
 import {Transaction} from '../model';
 import {GetTransactionQuery} from '../query/get-transaction.query';
 import {FindTransactionsQuery} from '../query/find-transactions.query';
@@ -25,6 +26,7 @@ export class TransactionRepository {
     // which are read solely by the single-row detail view.
     private static readonly LIST_SELECT = [
         'transaction.id',
+        'transaction.disputeWaitingAt',
         'transaction.correlationId',
         'transaction.payerFsp',
         'transaction.payeeFsp',
@@ -48,8 +50,14 @@ export class TransactionRepository {
         'transaction.transferState',
         `transaction.amountType`,
         'transaction.error',
+        'transaction.disputeVersion',
         'transaction.disputeResolvedAt',
         'transaction.possibleDispute',
+        'transaction.payeeDispute',
+        'transaction.payerDispute',
+        'transaction.disputeResolutionStatus',
+        'transaction.disputeResolution',
+        'transaction.disputeType',
         'transaction.flow',
         'transaction.transactionStartedAt',
         'transaction.transactionCompletedAt',
@@ -57,6 +65,7 @@ export class TransactionRepository {
 
     private static readonly REPORT_SELECT = [
         'transaction.id',
+        'transaction.disputeWaitingAt',
         'transaction.correlationId',
         'transaction.payerFsp',
         'transaction.payeeFsp',
@@ -79,6 +88,10 @@ export class TransactionRepository {
         'transaction.amountType',
         'transaction.transferState',
         'transaction.possibleDispute',
+        'transaction.payeeDispute',
+        'transaction.payerDispute',
+        'transaction.disputeResolutionStatus',
+        'transaction.disputeResolution',
         'transaction.partiesError',
         'transaction.quotesError',
         'transaction.transfersError',
@@ -165,7 +178,10 @@ export class TransactionRepository {
             input.connectorTransfersRequestedAt ?? null,
             input.connectorTransfersRespondedAt ?? null,
             input.patchRequestedAt ?? null,
+            input.patchRequestedAt ?? null,
             input.patchRespondedAt ?? null,
+            input.patchFailedAt ?? null,
+            input.patchSucceededAt ?? null,
             TransactionRepository.toJsonValue(input.patchRequest),
             input.patchError ?? null,
             input.payerHomeTransactionId ?? null,
@@ -240,7 +256,10 @@ export class TransactionRepository {
                 connector_transfers_requested_at,
                 connector_transfers_responded_at,
                 patch_requested_at,
+                patch_last_requested_at,
                 patch_responded_at,
+                patch_failed_at,
+                patch_succeeded_at,
                 patch_request,
                 patch_error,
                 payer_home_transaction_id,
@@ -287,7 +306,16 @@ export class TransactionRepository {
                 sub_scenario = COALESCE(VALUES(sub_scenario), transactions.sub_scenario),
                 transfer_state = COALESCE(VALUES(transfer_state), transactions.transfer_state),
                 amount_type = COALESCE(VALUES(amount_type), transactions.amount_type),
-                possible_dispute = transactions.possible_dispute OR COALESCE(VALUES(possible_dispute), FALSE),
+                possible_dispute = CASE
+                    WHEN VALUES(patch_failed_at) IS NOT NULL
+                         AND (transactions.patch_succeeded_at IS NULL
+                              OR VALUES(patch_failed_at) > transactions.patch_succeeded_at) THEN TRUE
+                    WHEN VALUES(patch_succeeded_at) IS NOT NULL
+                         AND (transactions.patch_failed_at IS NULL
+                              OR VALUES(patch_succeeded_at) >= transactions.patch_failed_at) THEN FALSE
+                    WHEN VALUES(patch_failed_at) IS NULL AND VALUES(possible_dispute) THEN TRUE
+                    ELSE transactions.possible_dispute
+                END,
                 error = transactions.error OR VALUES(error),
                 flow = CASE
                     WHEN transactions.flow IS NULL THEN VALUES(flow)
@@ -428,11 +456,23 @@ export class TransactionRepository {
                     WHEN VALUES(patch_requested_at) IS NULL THEN transactions.patch_requested_at
                     ELSE LEAST(transactions.patch_requested_at, VALUES(patch_requested_at))
                 END,
+                patch_last_requested_at = COALESCE(
+                    GREATEST(transactions.patch_last_requested_at, VALUES(patch_last_requested_at)),
+                    VALUES(patch_last_requested_at), transactions.patch_last_requested_at
+                ),
                 patch_responded_at = CASE
                     WHEN transactions.patch_responded_at IS NULL THEN VALUES(patch_responded_at)
                     WHEN VALUES(patch_responded_at) IS NULL THEN transactions.patch_responded_at
                     ELSE GREATEST(transactions.patch_responded_at, VALUES(patch_responded_at))
                 END,
+                patch_failed_at = COALESCE(
+                    GREATEST(transactions.patch_failed_at, VALUES(patch_failed_at)),
+                    VALUES(patch_failed_at), transactions.patch_failed_at
+                ),
+                patch_succeeded_at = COALESCE(
+                    GREATEST(transactions.patch_succeeded_at, VALUES(patch_succeeded_at)),
+                    VALUES(patch_succeeded_at), transactions.patch_succeeded_at
+                ),
                 patch_request = COALESCE(VALUES(patch_request), transactions.patch_request),
                 patch_error = COALESCE(VALUES(patch_error), transactions.patch_error),
                 payer_home_transaction_id = COALESCE(
@@ -480,16 +520,13 @@ export class TransactionRepository {
     }
 
     async dispute(correlationId: string): Promise<Transaction | null> {
-        const existing = await this.findByCorrelationId(correlationId, DbTarget.Write);
-
-        if (existing == null) {
-            return null;
-        }
-
-        existing.possibleDispute = true;
-        existing.updatedAt = new Date();
-
-        return this.writeRepository.save(existing);
+        const now = new Date();
+        await this.writeRepository.update({correlationId}, {
+            possibleDispute: true,
+            patchFailedAt: now,
+            updatedAt: now,
+        });
+        return this.findByCorrelationId(correlationId, DbTarget.Write);
     }
 
     async resolveDispute(correlationId: string, occurredAt: Date): Promise<boolean> {
@@ -499,11 +536,17 @@ export class TransactionRepository {
 
         const result = await this.writeRepository.query(
             `UPDATE transactions
-             SET possible_dispute = 0,
-                 dispute_resolved_at = ?,
+             SET possible_dispute = IF(patch_failed_at IS NULL OR patch_failed_at <= ?, FALSE, possible_dispute),
+                 dispute_resolved_at = CASE
+                     WHEN dispute_resolution_status IS NULL
+                          AND (patch_failed_at IS NULL OR patch_failed_at <= ?)
+                          AND (dispute_resolved_at IS NULL OR dispute_resolved_at < ?) THEN ?
+                     ELSE dispute_resolved_at
+                 END,
+                 patch_succeeded_at = GREATEST(COALESCE(patch_succeeded_at, ?), ?),
                  updated_at = NOW()
              WHERE correlation_id = ?`,
-            [occurredAt, correlationId],
+            [occurredAt, occurredAt, occurredAt, occurredAt, occurredAt, occurredAt, correlationId],
         );
         const queryResult = Array.isArray(result) ? result[0] : result;
         const affectedRows = Number((queryResult as {affectedRows?: number} | undefined)?.affectedRows ?? 0);
@@ -638,6 +681,26 @@ export class TransactionRepository {
         return this.count(criteria, maxLimit, accessScope, target);
     }
 
+    async countDisputesByStatus(
+        criteria: FindTransactionsQuery.Criteria,
+        accessScope?: FindTransactionsQuery.AccessScope,
+    ): Promise<Array<{status: DisputeStatus; count: number}>> {
+        const query = this.writeRepository.createQueryBuilder('transaction')
+            .select('transaction.disputeResolutionStatus', 'status')
+            .addSelect('COUNT(*)', 'count')
+            .where('transaction.disputeResolutionStatus IS NOT NULL')
+            .groupBy('transaction.disputeResolutionStatus');
+        this.applyCriteria(query, criteria);
+
+        if (accessScope !== undefined) {
+            query.andWhere('(transaction.payerFsp = :fspId OR transaction.payeeFsp = :fspId)', {
+                fspId: accessScope.fspId,
+            });
+        }
+        const rows = await query.getRawMany<{status: DisputeStatus; count: string | number}>();
+        return rows.map(({status, count}) => ({status, count: Number(count)}));
+    }
+
     async findForReport(
         criteria: FindTransactionsQuery.Criteria,
         order: FindTransactionsQuery.Order,
@@ -762,6 +825,8 @@ export class TransactionRepository {
 
     private static sortMeta(column: FindTransactionsQuery.Order.Column): TransactionRepository.SortMeta {
         switch (column) {
+            case FindTransactionsQuery.Order.Column.DisputeWaitingAt:
+                return {property: 'transaction.' + column, entityField: column, kind: 'datetime', nullable: true};
             case FindTransactionsQuery.Order.Column.CorrelationId:
                 return {
                     property: 'transaction.correlationId',
@@ -1103,7 +1168,38 @@ export class TransactionRepository {
         }
 
         if (criteria.dispute !== undefined) {
-            queryBuilder.andWhere('transaction.possibleDispute = :dispute', {dispute: criteria.dispute});
+            queryBuilder.andWhere('transaction.payeeDispute = :dispute', {dispute: criteria.dispute});
+        }
+
+        const {transferContains, transferIds} = criteria.disputeFilters ?? {};
+        if (transferContains) {
+            queryBuilder.andWhere('LOCATE(LOWER(:fragment), LOWER(transaction.correlationId)) > 0', {fragment: transferContains});
+        }
+        if (transferIds) queryBuilder.andWhere('transaction.correlationId IN (:...transferIds)', {transferIds});
+        const {payeeDispute, payerDispute, status, statuses, resolution, type} = criteria.disputeFilters ?? {};
+        if (payeeDispute !== undefined) {
+            queryBuilder.andWhere('transaction.payeeDispute = :payeeDispute', {payeeDispute});
+        }
+        if (payerDispute !== undefined) {
+            queryBuilder.andWhere('transaction.payerDispute = :payerDispute', {payerDispute});
+        }
+        if (status === 'all') {
+            queryBuilder.andWhere('transaction.disputeResolutionStatus IS NOT NULL');
+        } else if (status === 'open') {
+            queryBuilder.andWhere('transaction.disputeResolutionStatus IN (:...openStatuses)', {
+                openStatuses: Object.values(DisputeStatus).filter((value) => value !== DisputeStatus.Resolved),
+            });
+        } else if (status !== undefined) {
+            queryBuilder.andWhere('transaction.disputeResolutionStatus = :disputeStatus', {disputeStatus: status});
+        }
+        if (statuses?.length) {
+            queryBuilder.andWhere('transaction.disputeResolutionStatus IN (:...queueStatuses)', {queueStatuses: statuses});
+        }
+        if (resolution !== undefined) {
+            queryBuilder.andWhere('transaction.disputeResolution = :disputeResolution', {disputeResolution: resolution});
+        }
+        if (type !== undefined) {
+            queryBuilder.andWhere('transaction.disputeType = :disputeType', {disputeType: type});
         }
     }
 
@@ -1155,6 +1251,13 @@ export class TransactionRepository {
             amountType: record.amountType,
             error: record.error,
             dispute: record.possibleDispute,
+            payeeDispute: record.payeeDispute,
+            payerDispute: record.payerDispute,
+            disputeResolutionStatus: record.disputeResolutionStatus,
+            disputeResolution: record.disputeResolution,
+            disputeType: record.disputeType,
+            disputeOwner: disputeStageOwner(record),
+            version: record.disputeVersion,
             disputeResolvedAt: record.disputeResolvedAt,
             flow: record.flow,
             transactionStartAt: record.transactionStartedAt,
@@ -1191,6 +1294,11 @@ export class TransactionRepository {
             transactionStartedAt: record.transactionStartedAt,
             transactionCompletedAt: record.transactionCompletedAt,
             possibleDispute: record.possibleDispute,
+            payeeDispute: record.payeeDispute,
+            payerDispute: record.payerDispute,
+            disputeResolutionStatus: record.disputeResolutionStatus,
+            disputeResolution: record.disputeResolution,
+            disputeType: record.disputeType,
             error: record.error,
             flow: record.flow,
             partiesRequestedAt: record.partiesRequestedAt,
@@ -1263,6 +1371,10 @@ export class TransactionRepository {
             useCase:         record.subScenario,
             amountType:      record.amountType,
             dispute:         record.possibleDispute,
+            payeeDispute:    record.payeeDispute,
+            payerDispute:    record.payerDispute,
+            disputeResolutionStatus: record.disputeResolutionStatus,
+            disputeResolution: record.disputeResolution,
             partiesError:    TransactionRepository.toRawJson(record.partiesError),
             quotesError:     TransactionRepository.toRawJson(record.quotesError),
             transfersError:  TransactionRepository.toRawJson(record.transfersError),
@@ -1365,6 +1477,8 @@ export namespace TransactionRepository {
         connectorTransfersRespondedAt?: Date | null;
         patchRequestedAt?: Date | null;
         patchRespondedAt?: Date | null;
+        patchFailedAt?: Date | null;
+        patchSucceededAt?: Date | null;
         patchRequest?: unknown | null;
         patchError?: string | null;
         payerHomeTransactionId?: string | null;
