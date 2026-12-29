@@ -25,6 +25,13 @@ const restoreDefault = ref(false);
 const error = ref('');
 const saving = ref(false);
 
+const hasCustomAsset = computed(() => {
+    const {PORTAL_LOGO, PORTAL_FAVICON} = appearanceStore.state.versions;
+    if (selectedMode.value.key === 'logo') return !!PORTAL_LOGO;
+    if (selectedMode.value.key === 'favicon') return !!PORTAL_FAVICON;
+    return !!PORTAL_LOGO || !!PORTAL_FAVICON;
+});
+
 const draftUrl = computed(() => restoreDefault.value ? defaultLogo : previewUrl.value);
 const logoPreview = computed(() =>
     draftUrl.value && !faviconOnly.value ? draftUrl.value : appearanceStore.state.logoUrl,
@@ -228,7 +235,7 @@ async function selectImage(event: Event): Promise<void> {
         </div>
 
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:px-7">
-            <button type="button" :disabled="saving || !appearanceStore.state.enabled || restoreDefault" @click="previewDefault" class="text-sm font-semibold text-muted disabled:opacity-60">Preview default</button>
+            <button type="button" :disabled="saving || !appearanceStore.state.enabled || restoreDefault || !hasCustomAsset" @click="previewDefault" class="text-sm font-semibold text-muted disabled:opacity-60">Preview default</button>
             <div class="flex gap-2">
                 <button type="button" :disabled="saving || (!selectedFile && !restoreDefault && !error)" @click="clearSelection" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">Discard changes</button>
                 <button type="button" :disabled="saving || !appearanceStore.state.enabled || (!restoreDefault && (!selectedFile || !previewUrl))" :aria-busy="saving" @click="saveChanges" class="inline-flex items-center gap-2 rounded-lg bg-accentWarm px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">

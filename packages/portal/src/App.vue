@@ -23,9 +23,8 @@ watch(
 
 const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
 if (favicon) {
-    const defaultIcon = favicon.href;
     watchEffect(() => {
-        favicon.href = authStore.isAuthenticated.value ? appearanceStore.state.faviconUrl : defaultIcon;
+        favicon.href = appearanceStore.state.faviconUrl;
     });
 }
 </script>

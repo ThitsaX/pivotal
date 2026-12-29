@@ -19,14 +19,16 @@ interface VersionsResponse {
 
 interface AppearanceState {
     enabled: boolean;
+    versions: AppearanceVersions;
     logoUrl: string;
     faviconUrl: string;
 }
 
 const state = reactive<AppearanceState>({
     enabled: false,
+    versions: {PORTAL_LOGO: null, PORTAL_FAVICON: null},
     logoUrl: defaultLogo,
-    faviconUrl: defaultLogo,
+    faviconUrl: typeof document === 'undefined' ? defaultLogo : document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href ?? defaultLogo,
 });
 
 export const appearanceStore = {
@@ -81,12 +83,32 @@ function replaceUrl(previous: string, image: Blob | null): string {
     return image ? URL.createObjectURL(image) : defaultLogo;
 }
 
+async function cacheFavicon(image: Blob | null): Promise<void> {
+    try {
+        if (!image) {
+            localStorage.removeItem('pivotal.portal.favicon');
+            return;
+        }
+
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(image);
+        });
+        localStorage.setItem('pivotal.portal.favicon', dataUrl);
+    } catch {
+        // The favicon still works for this session if browser storage is unavailable.
+    }
+}
+
 export async function loadAppearanceStore(): Promise<boolean> {
     try {
         const {enabled, versions} = await apiClient.get<VersionsResponse>('/system-assets/versions');
 
         if (!enabled) {
             clearAppearanceStore();
+            state.faviconUrl = replaceUrl(state.faviconUrl, null);
             return false;
         }
 
@@ -95,7 +117,12 @@ export async function loadAppearanceStore(): Promise<boolean> {
             downloadAsset('PORTAL_FAVICON', versions.PORTAL_FAVICON),
         ]);
 
+        if (favicon || !versions.PORTAL_FAVICON) {
+            await cacheFavicon(favicon);
+        }
+
         state.enabled = true;
+        state.versions = versions;
         state.logoUrl = replaceUrl(state.logoUrl, logo);
         state.faviconUrl = replaceUrl(state.faviconUrl, favicon);
         if ((versions.PORTAL_LOGO && !logo) || (versions.PORTAL_FAVICON && !favicon)) {
@@ -108,6 +135,7 @@ export async function loadAppearanceStore(): Promise<boolean> {
         return true;
     } catch {
         clearAppearanceStore();
+        state.faviconUrl = replaceUrl(state.faviconUrl, null);
         console.warn('[appearance] Could not load portal appearance. Using default images.');
         return false;
     }
@@ -115,6 +143,6 @@ export async function loadAppearanceStore(): Promise<boolean> {
 
 export function clearAppearanceStore(): void {
     state.enabled = false;
+    state.versions = {PORTAL_LOGO: null, PORTAL_FAVICON: null};
     state.logoUrl = replaceUrl(state.logoUrl, null);
-    state.faviconUrl = replaceUrl(state.faviconUrl, null);
 }
