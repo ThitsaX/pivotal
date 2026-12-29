@@ -2,8 +2,10 @@
 <!-- Copyright 2024-2026 ThitsaWorks Pte. Ltd. -->
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, watch} from 'vue';
-import {appearanceStore} from '../../stores/appearance.store';
+import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
+import defaultLogo from '../../assets/thitsaworks_logo.jpg';
+import {appearanceStore, loadAppearanceStore, restoreAppearance, uploadAppearance} from '../../stores/appearance.store';
+import {toastStore} from '../../stores/toast.store';
 
 const modes = [
     {key: 'both', label: 'Logo & favicon', hint: 'Upload one logo. We’ll generate a 64 × 64 PNG favicon from it.'},
@@ -19,23 +21,79 @@ const allowedExtensions = computed(() => faviconOnly.value ? ['.png', '.ico'] : 
 const fileInput = ref<HTMLInputElement | null>(null);
 const selectedFile = ref<File | null>(null);
 const previewUrl = ref('');
+const restoreDefault = ref(false);
 const error = ref('');
+const saving = ref(false);
 
+const draftUrl = computed(() => restoreDefault.value ? defaultLogo : previewUrl.value);
 const logoPreview = computed(() =>
-    previewUrl.value && !faviconOnly.value ? previewUrl.value : appearanceStore.state.logoUrl,
+    draftUrl.value && !faviconOnly.value ? draftUrl.value : appearanceStore.state.logoUrl,
 );
 const faviconPreview = computed(() =>
-    previewUrl.value && selectedMode.value.key !== 'logo' ? previewUrl.value : appearanceStore.state.faviconUrl,
+    draftUrl.value && selectedMode.value.key !== 'logo' ? draftUrl.value : appearanceStore.state.faviconUrl,
 );
 
 function clearSelection(): void {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
     previewUrl.value = '';
     selectedFile.value = null;
+    restoreDefault.value = false;
     error.value = '';
 }
 
-watch(faviconOnly, clearSelection);
+function previewDefault(): void {
+    clearSelection();
+    restoreDefault.value = true;
+}
+
+async function saveChanges(): Promise<void> {
+    if (saving.value || !appearanceStore.state.enabled) return;
+    if (!restoreDefault.value && (!selectedFile.value || !previewUrl.value)) return;
+
+    saving.value = true;
+    error.value = '';
+    try {
+        if (restoreDefault.value) {
+            const failedMode = await restoreAppearance(selectedMode.value.key);
+            const loaded = await loadAppearanceStore();
+
+            if (failedMode) {
+                selectedMode.value = modes.find(mode => mode.key === failedMode)!;
+                await nextTick();
+                restoreDefault.value = true;
+                error.value = `Could not restore the ${failedMode}. ${loaded ? 'Save changes to try again.' : 'Refresh the page and try again.'}`;
+                return;
+            }
+
+            clearSelection();
+            if (!loaded) {
+                error.value = 'Changes were saved, but the appearance could not be reloaded. Refresh the page.';
+                return;
+            }
+        } else if (selectedFile.value) {
+            await uploadAppearance(selectedMode.value.key, selectedFile.value);
+            const loaded = await loadAppearanceStore();
+            clearSelection();
+            if (!loaded) {
+                error.value = 'Changes were saved, but the appearance could not be reloaded. Refresh the page.';
+                return;
+            }
+        }
+
+        toastStore.show({tone: 'success', message: 'Changes saved successfully.'});
+    } catch (cause) {
+        error.value = cause instanceof Error ? cause.message : 'Could not save changes. Please try again.';
+    } finally {
+        saving.value = false;
+    }
+}
+
+watch(selectedMode, (next, previous) => {
+    // Both logo modes accept the same file, but a restore applies only to the original mode.
+    if (restoreDefault.value || next.key === 'favicon' || previous.key === 'favicon') {
+        clearSelection();
+    }
+});
 onBeforeUnmount(clearSelection);
 
 async function selectImage(event: Event): Promise<void> {
@@ -87,7 +145,7 @@ async function selectImage(event: Event): Promise<void> {
     <section class="max-w-6xl overflow-hidden rounded-2xl border border-slate-200 bg-card shadow-soft">
         <div class="grid xl:grid-cols-[1.2fr_1fr]">
             <div class="space-y-6 p-5 sm:p-7">
-                <fieldset>
+                <fieldset :disabled="saving || !appearanceStore.state.enabled">
                     <legend class="text-base font-semibold text-ink">What would you like to update?</legend>
                     <div class="mt-3 flex flex-col gap-1 rounded-xl bg-slate-100 p-1 sm:flex-row">
                         <label v-for="option in modes" :key="option.key" class="flex-1 cursor-pointer">
@@ -107,13 +165,13 @@ async function selectImage(event: Event): Promise<void> {
                         {{ faviconOnly ? 'Browser favicon' : 'Portal logo' }}
                     </h2>
                     <div class="mt-2 flex flex-col items-center rounded-xl border border-dashed border-sky-300 bg-sky-50/40 px-3 py-6 text-center">
-                        <input ref="fileInput" hidden type="file" :accept="allowedExtensions.join(',')" @change="selectImage">
+                        <input ref="fileInput" hidden type="file" :disabled="saving || !appearanceStore.state.enabled" :accept="allowedExtensions.join(',')" @change="selectImage">
                         <img v-if="previewUrl" :src="previewUrl" class="mb-3 h-16 w-16 object-contain" alt="Selected image">
                         <svg v-else class="mb-3 h-7 w-7 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                             <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                         <p v-if="selectedFile" class="mb-2 max-w-full break-all text-sm text-ink">{{ selectedFile.name }}</p>
-                        <button type="button" class="rounded-lg border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50" @click="fileInput?.click()">
+                        <button type="button" :disabled="saving || !appearanceStore.state.enabled" class="rounded-lg border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-60" @click="fileInput?.click()">
                             {{ previewUrl ? 'Change image' : 'Choose image' }}
                         </button>
                         <p class="mt-3 text-xs text-muted">
@@ -121,6 +179,7 @@ async function selectImage(event: Event): Promise<void> {
                         </p>
                     </div>
                     <p v-if="error" role="alert" class="mt-2 text-sm text-red-700">{{ error }}</p>
+                    <p v-if="!appearanceStore.state.enabled" class="mt-2 text-sm text-muted">Appearance settings are currently unavailable.</p>
                     <p class="mt-2 text-xs leading-5 text-muted">
                         Square image · {{ faviconOnly ? '64 × 64 px' : '512 × 512 px' }} recommended
                     </p>
@@ -129,6 +188,9 @@ async function selectImage(event: Event): Promise<void> {
 
             <div class="space-y-5 border-t border-slate-200 bg-canvas/60 p-5 sm:p-7 xl:border-l xl:border-t-0">
                 <h2 class="text-base font-semibold text-ink">Preview</h2>
+                <p v-if="restoreDefault" role="status" class="text-sm text-sky-800">
+                    Previewing the ThitsaWorks default. Save changes to apply.
+                </p>
                 <div>
                     <div class="mb-2 flex items-center justify-between text-sm font-medium text-muted">
                         Portal sidebar
@@ -166,10 +228,16 @@ async function selectImage(event: Event): Promise<void> {
         </div>
 
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:px-7">
-            <button type="button" disabled class="text-sm font-semibold text-muted disabled:opacity-60">Restore default</button>
+            <button type="button" :disabled="saving || !appearanceStore.state.enabled || restoreDefault" @click="previewDefault" class="text-sm font-semibold text-muted disabled:opacity-60">Preview default</button>
             <div class="flex gap-2">
-                <button type="button" :disabled="!selectedFile && !error" @click="clearSelection" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">Cancel</button>
-                <button type="button" disabled class="rounded-lg bg-accentWarm px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save changes</button>
+                <button type="button" :disabled="saving || (!selectedFile && !restoreDefault && !error)" @click="clearSelection" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-60">Discard changes</button>
+                <button type="button" :disabled="saving || !appearanceStore.state.enabled || (!restoreDefault && (!selectedFile || !previewUrl))" :aria-busy="saving" @click="saveChanges" class="inline-flex items-center gap-2 rounded-lg bg-accentWarm px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                    <svg v-if="saving" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" d="M4 12a8 8 0 0 1 8-8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+                    </svg>
+                    {{ saving ? 'Saving...' : 'Save changes' }}
+                </button>
             </div>
         </footer>
     </section>

@@ -115,10 +115,6 @@ async function dispatch(
 
     const headers: Record<string, string> = {Accept: 'application/json'};
 
-    if (body !== undefined && body !== null) {
-        headers['Content-Type'] = 'application/json';
-    }
-
     if (accessToken != null) {
         headers.Authorization = `Bearer ${accessToken}`;
     }
@@ -130,7 +126,10 @@ async function dispatch(
         ...(path.startsWith('/auth/') ? {signal: AbortSignal.timeout(15_000)} : {}),
     };
 
-    if (body !== undefined && body !== null) {
+    if (body instanceof FormData) {
+        init.body = body;
+    } else if (body !== undefined && body !== null) {
+        headers['Content-Type'] = 'application/json';
         init.body = JSON.stringify(body);
     }
 
