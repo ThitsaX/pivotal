@@ -3,7 +3,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue';
-import defaultLogo from '../../assets/thitsaworks_logo.jpg';
+import {appearanceStore} from '../../stores/appearance.store';
 
 const modes = [
     {key: 'both', label: 'Logo & favicon', hint: 'Upload one logo. We’ll generate a 64 × 64 PNG favicon from it.'},
@@ -20,6 +20,13 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const selectedFile = ref<File | null>(null);
 const previewUrl = ref('');
 const error = ref('');
+
+const logoPreview = computed(() =>
+    previewUrl.value && !faviconOnly.value ? previewUrl.value : appearanceStore.state.logoUrl,
+);
+const faviconPreview = computed(() =>
+    previewUrl.value && selectedMode.value.key !== 'logo' ? previewUrl.value : appearanceStore.state.faviconUrl,
+);
 
 function clearSelection(): void {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
@@ -130,7 +137,7 @@ async function selectImage(event: Event): Promise<void> {
                     <div class="flex min-h-28 items-center gap-3 rounded-xl border bg-[#f7fbff] px-4"
                          :class="faviconOnly ? 'border-slate-200' : 'border-sky-300'">
                         <div class="rounded-xl border border-[#3d257f]/30 bg-white p-1.5">
-                            <img :src="faviconOnly ? defaultLogo : previewUrl || defaultLogo" alt="Portal logo" class="h-7 w-7 object-contain">
+                            <img :src="logoPreview" alt="Portal logo" class="h-7 w-7 object-contain">
                         </div>
                         <div>
                             <p class="font-display text-xs uppercase tracking-[0.18em] text-accent sm:text-sm">Pivotal Portal</p>
@@ -146,7 +153,7 @@ async function selectImage(event: Event): Promise<void> {
                     <div class="overflow-hidden rounded-xl border bg-slate-200/70"
                          :class="selectedMode.key === 'logo' ? 'border-slate-200' : 'border-sky-300'">
                         <div class="mx-3 mt-3 flex max-w-56 items-center gap-2 rounded-t-lg bg-white px-3 py-2 text-xs text-ink">
-                            <img :src="selectedMode.key === 'logo' ? defaultLogo : previewUrl || defaultLogo" alt="Browser favicon" class="h-4 w-4 object-contain">
+                            <img :src="faviconPreview" alt="Browser favicon" class="h-4 w-4 object-contain">
                             Pivotal Portal
                             <span class="ml-auto text-base" aria-hidden="true">×</span>
                         </div>
