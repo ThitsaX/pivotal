@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext, ActivityAuditWriter} from '@core/audit/activity';
 import {
     BadRequestException,
     Controller,
@@ -25,6 +26,7 @@ import {
 import {PartyIdType, TransactionScenario} from '@shared/fspiop';
 import type {Request, Response} from 'express';
 import {AuthUser} from '../../decorators';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {QueryParamsUtil} from '../query-params.util';
 
 @Controller('audit/transactions/reports')
@@ -36,10 +38,12 @@ export class TransactionReportsAuditController {
         @Inject(QueryBus)
         private readonly queryBus: QueryBus,
         private readonly storage: S3ReportStorage,
+        private readonly auditWriter: ActivityAuditWriter,
     ) {
     }
 
     @Post()
+    @AuditAction(ActivityAction.ReportRequest)
     @HttpCode(200)
     @RequiresPermission(PermissionKey.AUDIT_TRANSACTIONS_VIEW)
     async requestTransactionReport(
@@ -67,6 +71,7 @@ export class TransactionReportsAuditController {
         @Query('orderColumn') orderColumn: string | undefined,
         @Query('orderDirection') orderDirection: string | undefined,
         @Query('fileType') fileType: string | undefined,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<CreateTransactionReportCommand.Output> {
         const accessScope = TransactionReportsAuditController.resolveListAccessScope(claims, payerFsp, payeeFsp);
         const criteria = TransactionReportsAuditController.toCriteria(
@@ -114,6 +119,7 @@ export class TransactionReportsAuditController {
                     QueryParamsUtil.toOptionalString(fileType) ?? 'xlsx',
                     claims?.sub,
                     accessScope,
+                    audit,
                 ),
             ),
         );
@@ -145,12 +151,13 @@ export class TransactionReportsAuditController {
     }
 
     @Get(':requestId/download-url')
+    @AuditAction(ActivityAction.ReportDownloadUrlIssue)
     @RequiresPermission(PermissionKey.AUDIT_TRANSACTIONS_VIEW)
     async getReportDownloadUrl(
         @AuthUser() claims: AccessTokenClaims | undefined,
         @Param('requestId') requestId: string,
         @Req() request: Request,
-    ): Promise<GetReportDownloadUrlQuery.Output> {
+    ): Promise<Omit<GetReportDownloadUrlQuery.Output, 'requestedByFspId'>> {
         const id = TransactionReportsAuditController.requireRequestId(requestId);
         const output = await this.queryBus.execute<GetReportDownloadUrlQuery, GetReportDownloadUrlQuery.Output>(
             new GetReportDownloadUrlQuery(
@@ -169,10 +176,17 @@ export class TransactionReportsAuditController {
             });
         }
 
-        return output;
+        const {requestedByFspId, ...response} = output;
+        const audit = request.activityAudit ?? new ActivityAuditContext(ActivityAction.ReportDownloadUrlIssue);
+        audit.target(output.requestId, requestedByFspId);
+        await this.auditWriter.record(audit, output.downloadUrl == null
+            ? {outcome: 'FAILURE', errorCode: 'REPORT_REQUEST_NOT_READY'}
+            : {outcome: 'SUCCESS'});
+        return response;
     }
 
     @Get(':requestId/download')
+    @AuditAction(ActivityAction.ReportDownload)
     @RequiresPermission(PermissionKey.AUDIT_TRANSACTIONS_VIEW)
     async downloadReport(
         @AuthUser() claims: AccessTokenClaims | undefined,
@@ -198,6 +212,8 @@ export class TransactionReportsAuditController {
             });
         }
 
+        const audit = request.activityAudit ?? new ActivityAuditContext(ActivityAction.ReportDownload);
+        audit.target(output.requestId, output.requestedByFspId);
         if (output.status !== 'READY' || output.fileKey == null) {
             throw new BadRequestException({
                 code:    'REPORT_REQUEST_NOT_READY',
@@ -212,6 +228,7 @@ export class TransactionReportsAuditController {
 
         response.setHeader('Content-Type', file.contentType);
         response.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        await this.auditWriter.record(audit, {outcome: 'SUCCESS'});
         response.send(file.bytes);
     }
 

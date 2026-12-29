@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import * as fs from 'node:fs/promises';
-import axios, {AxiosInstance, AxiosResponse} from 'axios';
+import axios, {AxiosInstance, AxiosResponse, isAxiosError} from 'axios';
 import {Logger} from '@nestjs/common';
 import {VaultAuthMethod, VaultSettings} from './vault-settings';
 
@@ -344,21 +344,29 @@ export class VaultClient {
      */
     async signCertificateVerbatim(
         request: VaultClient.VerbatimSignRequest,
+        observeSigningAttempt?: (status: number | undefined) => void,
     ): Promise<VaultClient.SignedCertificate> {
 
         const response = await this.authenticated(
             `Signing a certificate verbatim on '${request.mount}/sign-verbatim/${request.role}'`,
-            (token) => this.http.post(
-                `/v1/${request.mount}/sign-verbatim/${request.role}`,
-                {
-                    csr: request.csrPem,
-                    key_usage: request.keyUsage,
-                    ext_key_usage: request.extKeyUsage,
-                    ...(request.ttl == null ? {} : {ttl: request.ttl}),
-                    exclude_cn_from_sans: true,
-                },
-                {headers: {[VaultClient.VAULT_TOKEN_HEADER]: token}},
-            ),
+            async (token) => {
+                const signed = await this.http.post(
+                    `/v1/${request.mount}/sign-verbatim/${request.role}`,
+                    {
+                        csr: request.csrPem,
+                        key_usage: request.keyUsage,
+                        ext_key_usage: request.extKeyUsage,
+                        ...(request.ttl == null ? {} : {ttl: request.ttl}),
+                        exclude_cn_from_sans: true,
+                    },
+                    {headers: {[VaultClient.VAULT_TOKEN_HEADER]: token}},
+                ).catch((error: unknown) => {
+                    observeSigningAttempt?.(isAxiosError(error) ? error.response?.status : undefined);
+                    throw error;
+                });
+                observeSigningAttempt?.(signed.status);
+                return signed;
+            },
         );
 
         return VaultClient.toSignedCertificate(response, request.mount, request.role);

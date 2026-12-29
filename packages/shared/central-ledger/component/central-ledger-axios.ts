@@ -83,7 +83,7 @@ export class CentralLedgerAxios {
 
         const builder = AxiosClientBuilder.newBuilder()
             .withParams(params)
-            .withHttpLogger(true);
+            .withHttpLogger(true, false);
 
         for (const interceptor of interceptors) {
             builder.withRequestInterceptor(interceptor);
@@ -112,7 +112,7 @@ export class CentralLedgerAxios {
             : 'CENTRAL_LEDGER_COMMUNICATION_ERROR';
         const description = CentralLedgerAxios.resolveErrorDescription(status, data, error);
 
-        return new CentralLedgerException(code, description);
+        return new CentralLedgerException(code, description, error.response?.status);
     }
 
     private static resolveResponseCode(status: number, data: unknown): string {

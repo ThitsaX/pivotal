@@ -3,7 +3,7 @@
 import {Logger} from '@nestjs/common';
 import {FspiopCurrency} from '@shared/fspiop';
 import {PivotalException} from '@shared/foundation';
-import {CentralLedgerAxios, PARTICIPANT_ENDPOINT_TYPES} from '../component';
+import {CentralLedgerAxios, participantEndpointValue, PARTICIPANT_ENDPOINT_TYPES} from '../component';
 import {CentralLedgerException} from '../exception';
 import {
     CentralLedgerAccount,
@@ -19,6 +19,10 @@ import {
     SettlementModelInterchange,
     SettlementModelLedgerAccountType,
 } from '../dto';
+
+export type CentralLedgerWrite = <T>(submit: () => Promise<T>) => Promise<T>;
+
+const directWrite: CentralLedgerWrite = (submit) => submit();
 
 export class CentralLedgerFacade {
 
@@ -65,20 +69,18 @@ export class CentralLedgerFacade {
         name: string,
         currencies: FspiopCurrency[],
         endpoint: string,
+        write: CentralLedgerWrite = directWrite,
     ): Promise<void> {
         try {
             CentralLedgerFacade.validateCurrencies(currencies);
 
             for (const currency of currencies) {
-                await this.addFspCurrency(name, currency);
+                await this.addFspCurrency(name, currency, write);
             }
 
-            await this.registerEndpoints(name, endpoint);
+            await this.registerEndpoints(name, endpoint, write);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`onboardFsp failed for participant=${name}`, stack ?? message);
+            this.logger.error('onboardFsp failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
@@ -88,28 +90,26 @@ export class CentralLedgerFacade {
     async addFspCurrency(
         name: string,
         currency: FspiopCurrency,
+        write: CentralLedgerWrite = directWrite,
     ): Promise<void> {
         try {
-            const participant = await this.centralLedgerAxios.createParticipant(
+            const participant = await write(() => this.centralLedgerAxios.createParticipant(
                 CentralLedgerFacade.toCreateParticipantRequest(name, currency),
-            );
+            ));
             const positionAccount = await this.resolvePositionAccount(name, currency, participant);
 
-            await this.centralLedgerAxios.updateParticipantAccount(
+            await write(() => this.centralLedgerAxios.updateParticipantAccount(
                 name,
                 positionAccount.id,
                 CentralLedgerFacade.toActiveRequest(),
-            );
+            ));
 
-            await this.centralLedgerAxios.createParticipantInitialPositionAndLimits(
+            await write(() => this.centralLedgerAxios.createParticipantInitialPositionAndLimits(
                 name,
                 CentralLedgerFacade.toInitialPositionAndLimitsRequest(currency),
-            );
+            ));
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`addFspCurrency failed for participant=${name}, currency=${currency}`, stack ?? message);
+            this.logger.error('addFspCurrency failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
@@ -132,23 +132,20 @@ export class CentralLedgerFacade {
         );
     }
 
-    async createDeferredNetSettlementModel(currency: FspiopCurrency): Promise<void> {
+    async createDeferredNetSettlementModel(currency: FspiopCurrency, write: CentralLedgerWrite = directWrite): Promise<void> {
         try {
-            await this.centralLedgerAxios.createSettlementModel(
+            await write(() => this.centralLedgerAxios.createSettlementModel(
                 CentralLedgerFacade.toDeferredNetSettlementModelRequest(currency),
-            );
+            ));
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`createDeferredNetSettlementModel failed for currency=${currency}`, stack ?? message);
+            this.logger.error('createDeferredNetSettlementModel failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
         }
     }
 
-    async addHubCurrency(currency: FspiopCurrency): Promise<void> {
+    async addHubCurrency(currency: FspiopCurrency, write: CentralLedgerWrite = directWrite): Promise<void> {
         try {
             const hubParticipantName = await this.resolveHubParticipantName();
 
@@ -156,22 +153,29 @@ export class CentralLedgerFacade {
                 hubParticipantName,
                 currency,
                 CentralLedgerFacade.HUB_MULTILATERAL_SETTLEMENT_ACCOUNT_TYPE,
+                write,
             );
             await this.createHubAccount(
                 hubParticipantName,
                 currency,
                 CentralLedgerFacade.HUB_RECONCILIATION_ACCOUNT_TYPE,
+                write,
             );
-            await this.createDeferredNetSettlementModel(currency);
+            await this.createDeferredNetSettlementModel(currency, write);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`addHubCurrency failed for currency=${currency}`, stack ?? message);
+            this.logger.error('addHubCurrency failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
         }
+    }
+
+    getParticipant(name: string): Promise<CentralLedgerParticipant> {
+        return this.centralLedgerAxios.getParticipant(name);
+    }
+
+    getParticipantEndpoints(name: string): Promise<unknown> {
+        return this.centralLedgerAxios.getParticipantEndpoints(name);
     }
 
     async listAllParticipants(): Promise<Array<CentralLedgerParticipant>> {
@@ -252,17 +256,15 @@ export class CentralLedgerFacade {
         hubParticipantName: string,
         currency: FspiopCurrency,
         ledgerAccountType: string,
+        write: CentralLedgerWrite = directWrite,
     ): Promise<void> {
         try {
-            await this.centralLedgerAxios.createParticipantAccounts(
+            await write(() => this.centralLedgerAxios.createParticipantAccounts(
                 hubParticipantName,
                 CentralLedgerFacade.toCreateHubAccountRequest(currency, ledgerAccountType),
-            );
+            ));
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`createHubAccount failed for currency=${currency}, ledgerAccountType=${ledgerAccountType}`, stack ?? message);
+            this.logger.error('createHubAccount failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
@@ -322,39 +324,25 @@ export class CentralLedgerFacade {
         });
     }
 
-    async registerEndpoints(name: string, endpoint: string): Promise<void> {
-        await this.registerParticipantEndpoints(name, endpoint);
+    async registerEndpoints(name: string, endpoint: string, write: CentralLedgerWrite = directWrite): Promise<void> {
+        await this.registerParticipantEndpoints(name, endpoint, write);
     }
 
-    async registerParticipantEndpoints(name: string, endpoint: string): Promise<void> {
+    async registerParticipantEndpoints(name: string, endpoint: string, write: CentralLedgerWrite = directWrite): Promise<void> {
         try {
             for (const definition of PARTICIPANT_ENDPOINT_TYPES) {
                 const request = new PostParticipantsNameEndpointsRequest();
                 request.type = definition.type;
-                request.value = CentralLedgerFacade.buildEndpointValue(endpoint, definition.path);
+                request.value = participantEndpointValue(endpoint, definition.path);
 
-                await this.centralLedgerAxios.upsertParticipantEndpoints(name, request);
+                await write(() => this.centralLedgerAxios.upsertParticipantEndpoints(name, request));
             }
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-
-            this.logger.error(`registerParticipantEndpoints failed for participant=${name}`, stack ?? message);
+            this.logger.error('registerParticipantEndpoints failed.');
             CentralLedgerFacade.rethrowAsPivotalException(error);
 
             throw error;
         }
     }
 
-    private static buildEndpointValue(baseEndpoint: string, path?: string): string {
-        const normalizedBaseEndpoint = baseEndpoint.endsWith('/')
-            ? baseEndpoint.slice(0, -1)
-            : baseEndpoint;
-
-        if (path == null || path.length === 0) {
-            return normalizedBaseEndpoint;
-        }
-
-        return `${normalizedBaseEndpoint}${path}`;
-    }
 }

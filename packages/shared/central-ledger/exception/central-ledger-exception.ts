@@ -4,12 +4,13 @@ export class CentralLedgerException extends Error {
 
     readonly code: string;
     readonly description: string;
+    readonly httpStatus?: number;
 
     constructor(description: string);
 
-    constructor(code: string, description: string);
+    constructor(code: string, description: string, httpStatus?: number);
 
-    constructor(codeOrDescription: string, descriptionArg?: string) {
+    constructor(codeOrDescription: string, descriptionArg?: string, httpStatus?: number) {
         const code = descriptionArg == null ? 'CENTRAL_LEDGER_ERROR' : codeOrDescription;
         const description = descriptionArg == null ? codeOrDescription : descriptionArg;
 
@@ -17,6 +18,7 @@ export class CentralLedgerException extends Error {
 
         this.code = code;
         this.description = description;
+        this.httpStatus = httpStatus;
         this.name = 'CentralLedgerException';
 
         Object.setPrototypeOf(this, new.target.prototype);

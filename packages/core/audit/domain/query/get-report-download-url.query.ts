@@ -32,6 +32,7 @@ export namespace GetReportDownloadUrlQuery {
             public readonly downloadUrl: string | null,
             public readonly fileKey: string | null,
             public readonly errorMessage: string | null,
+            public readonly requestedByFspId: string | null = null,
         ) {
         }
     }

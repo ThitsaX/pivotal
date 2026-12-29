@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext} from '@core/audit/activity';
 import {Body, Controller, Get, Inject, Put, Query} from '@nestjs/common';
 import {CommandBus, QueryBus} from '@nestjs/cqrs';
 import {IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString} from 'class-validator';
 import {PermissionKey, RequiresPermission} from '@core/auth/domain';
 import {GetJwsPolicyQuery, UpdateJwsPolicyCommand} from '@core/participant/domain';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {FspiopVerifyMode} from '@shared/fspiop';
 
 export class UpdateJwsPolicyRequest {
@@ -59,9 +61,11 @@ export class UpdateJwsPolicyController {
     }
 
     @Put('jws-policy')
+    @AuditAction(ActivityAction.JwsPolicyUpdate)
     @RequiresPermission(PermissionKey.PARTICIPANT_SIGNING_KEYS_UPDATE)
     async updateJwsPolicy(
         @Body() request: UpdateJwsPolicyRequest,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<UpdateJwsPolicyCommand.Output> {
         return this.commandBus.execute(
             new UpdateJwsPolicyCommand(
@@ -69,6 +73,7 @@ export class UpdateJwsPolicyController {
                     request.fspId,
                     request.jwsSignEnabled,
                     request.jwsVerifyMode,
+                    audit,
                 ),
             ),
         );

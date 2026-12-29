@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import {describe, it} from 'node:test';
@@ -50,7 +51,7 @@ function makeHandler(state: State): UpdateAccessKeyHandler {
         },
     } as unknown as ParticipantRepository;
 
-    return new UpdateAccessKeyHandler(repository);
+    return new UpdateAccessKeyHandler(repository, auditWriterStub);
 }
 
 describe('UpdateAccessKeyHandler', () => {

@@ -19,6 +19,7 @@ export const KNOWN_VIEW_KEYS: readonly ViewKey[] = [
     'participant-register-endpoint',
     'participant-certificates',
     'transactions',
+    'activity-audit',
     'admin-users',
     'admin-roles',
     'admin-permissions',

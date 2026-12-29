@@ -1,3 +1,4 @@
+import {auditWriterStub} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {BadRequestException, ConflictException} from '@nestjs/common';
@@ -81,6 +82,7 @@ function makeHandler(state: State): CreateUserHandler {
         makePasswordService(),
         makeTempPasswordService(),
         makeUserManagementPolicy(),
+        auditWriterStub,
     );
 }
 

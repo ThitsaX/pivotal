@@ -36,6 +36,7 @@ export class GetReportDownloadUrlHandler
             downloadUrl,
             request.fileKey,
             request.errorMessage,
+            request.requestedByFspId,
         );
     }
 }

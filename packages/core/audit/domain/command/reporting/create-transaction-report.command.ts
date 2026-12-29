@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAuditContext} from '@core/audit/activity';
 import {FindTransactionsQuery} from '../../query/find-transactions.query';
 
 export class CreateTransactionReportCommand {
@@ -16,6 +17,7 @@ export namespace CreateTransactionReportCommand {
             public readonly fileType: string,
             public readonly requestedByUserId?: string | null,
             public readonly accessScope?: FindTransactionsQuery.AccessScope,
+            public readonly audit?: ActivityAuditContext,
         ) {
         }
     }

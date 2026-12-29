@@ -3,7 +3,7 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DbTarget} from '@shared/typeorm';
-import {Brackets, Repository} from 'typeorm';
+import {EntityManager, Brackets, Repository} from 'typeorm';
 import {User} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
@@ -41,16 +41,20 @@ export class UserRepository {
     ) {
     }
 
-    async save(entity: User): Promise<User> {
-        return this.writeRepository.save(entity);
+    async save(entity: User, manager?: EntityManager): Promise<User> {
+        return this.getRepository(DbTarget.Write, manager).save(entity);
     }
 
-    async findById(id: string, target: DbTarget = DbTarget.Read): Promise<User | null> {
-        return this.getRepository(target).findOne({where: {id}});
+    async findById(
+        id: string, target: DbTarget = DbTarget.Read, manager?: EntityManager, lock?: 'pessimistic_write' | 'pessimistic_read',
+    ): Promise<User | null> {
+        return this.getRepository(target, manager).findOne({where: {id}, lock: lock == null ? undefined : {mode: lock}});
     }
 
-    async findByEmail(email: string, target: DbTarget = DbTarget.Read): Promise<User | null> {
-        return this.getRepository(target).findOne({where: {email}});
+    async findByEmail(
+        email: string, target: DbTarget = DbTarget.Read, manager?: EntityManager, lock?: 'pessimistic_write' | 'pessimistic_read',
+    ): Promise<User | null> {
+        return this.getRepository(target, manager).findOne({where: {email}, lock: lock == null ? undefined : {mode: lock}});
     }
 
     async findAll(filters: UserListFilters, target: DbTarget = DbTarget.Read): Promise<UserListPage> {
@@ -94,17 +98,18 @@ export class UserRepository {
         return this.getRepository(target).count();
     }
 
-    async countByRoleId(roleId: string, target: DbTarget = DbTarget.Read): Promise<number> {
-        return this.getRepository(target).count({where: {roleId}});
+    async countByRoleId(roleId: string, target: DbTarget = DbTarget.Read, manager?: EntityManager): Promise<number> {
+        return this.getRepository(target, manager).count({where: {roleId}});
     }
 
     async countActiveUsersGrantingPermission(
         permissionKey: string,
         excludeUserId?: string,
         target: DbTarget = DbTarget.Read,
+        manager?: EntityManager,
     ): Promise<number> {
 
-        const qb = this.getRepository(target).createQueryBuilder('u')
+        const qb = this.getRepository(target, manager).createQueryBuilder('u')
                        .innerJoin('role_permissions', 'rp', 'rp.role_id = u.role_id')
                        .innerJoin('permissions', 'p', 'p.id = rp.permission_id')
                        .where('u.is_active = TRUE')
@@ -114,6 +119,10 @@ export class UserRepository {
             qb.andWhere('u.id != :excludeUserId', {excludeUserId});
         }
 
+        if (manager != null) {
+            // Serialize conflicting attempts to remove the remaining administrators.
+            return (await qb.select('u.id').setLock('pessimistic_write').getRawMany()).length;
+        }
         return qb.getCount();
     }
 
@@ -122,9 +131,10 @@ export class UserRepository {
         fspId: string,
         excludeUserId?: string,
         target: DbTarget = DbTarget.Read,
+        manager?: EntityManager,
     ): Promise<number> {
 
-        const qb = this.getRepository(target).createQueryBuilder('u')
+        const qb = this.getRepository(target, manager).createQueryBuilder('u')
                        .where('u.is_active = TRUE')
                        .andWhere('u.role_id = :roleId', {roleId})
                        .andWhere('u.fsp_id = :fspId', {fspId});
@@ -133,19 +143,23 @@ export class UserRepository {
             qb.andWhere('u.id != :excludeUserId', {excludeUserId});
         }
 
+        if (manager != null) {
+            // Serialize conflicting attempts to remove the remaining administrators.
+            return (await qb.select('u.id').setLock('pessimistic_write').getRawMany()).length;
+        }
         return qb.getCount();
     }
 
-    async incrementFailedAttempts(id: string): Promise<void> {
-        await this.writeRepository.increment({id}, 'failedLoginAttempts', 1);
+    async incrementFailedAttempts(id: string, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).increment({id}, 'failedLoginAttempts', 1);
     }
 
-    async lockUntil(id: string, until: Date): Promise<void> {
-        await this.writeRepository.update({id}, {lockedUntil: until});
+    async lockUntil(id: string, until: Date, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({id}, {lockedUntil: until});
     }
 
-    async recordSuccessfulLogin(id: string): Promise<void> {
-        await this.writeRepository.update(
+    async recordSuccessfulLogin(id: string, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update(
             {id},
             {
                 lastLoginAt:          new Date(),
@@ -155,27 +169,30 @@ export class UserRepository {
         );
     }
 
-    async updatePasswordHash(id: string, passwordHash: string, mustChangePassword: boolean): Promise<void> {
-        await this.writeRepository.update({id}, {passwordHash, mustChangePassword});
+    async updatePasswordHash(id: string, passwordHash: string, mustChangePassword: boolean, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({id}, {passwordHash, mustChangePassword});
     }
 
-    async update(id: string, partial: UserUpdate): Promise<void> {
-        await this.writeRepository.update({id}, partial);
+    async update(id: string, partial: UserUpdate, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({id}, partial);
     }
 
-    async deactivate(id: string): Promise<void> {
-        await this.writeRepository.update({id}, {isActive: false});
+    async deactivate(id: string, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({id}, {isActive: false});
     }
 
-    async invalidateTokens(id: string): Promise<void> {
-        await this.writeRepository.update({id}, {tokensInvalidatedAt: new Date()});
+    async invalidateTokens(id: string, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({id}, {tokensInvalidatedAt: new Date()});
     }
 
-    async invalidateTokensForRole(roleId: string): Promise<void> {
-        await this.writeRepository.update({roleId}, {tokensInvalidatedAt: new Date()});
+    async invalidateTokensForRole(roleId: string, manager?: EntityManager): Promise<void> {
+        await this.getRepository(DbTarget.Write, manager).update({roleId}, {tokensInvalidatedAt: new Date()});
     }
 
-    private getRepository(target: DbTarget): Repository<User> {
+    private getRepository(target: DbTarget, manager?: EntityManager): Repository<User> {
+        if (manager != null) {
+            return manager.getRepository(User);
+        }
 
         if (target === DbTarget.Write) {
             return this.writeRepository;

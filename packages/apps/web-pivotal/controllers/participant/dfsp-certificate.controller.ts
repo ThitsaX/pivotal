@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAction, ActivityAuditContext} from '@core/audit/activity';
 import {Body, Controller, Get, Inject, Param, Post, Query} from '@nestjs/common';
 import {CommandBus, QueryBus} from '@nestjs/cqrs';
 import {IsNotEmpty, IsOptional, IsString, MaxLength} from 'class-validator';
 import {PermissionKey, RequiresPermission} from '@core/auth/domain';
+import {AuditAction, AuditContext} from '../../activity-audit/activity-audit-route';
 import {
     EnrollDfspCertificateCommand,
     GetDfspCertificateQuery,
@@ -56,13 +58,15 @@ export class DfspCertificateController {
     }
 
     @Post()
+    @AuditAction(ActivityAction.CertificateEnroll)
     @RequiresPermission(PermissionKey.PARTICIPANT_CERT_ENROLL)
     async enroll(
         @Body() request: EnrollDfspCertificateRequest,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<EnrollDfspCertificateCommand.Output> {
         return this.commandBus.execute(
             new EnrollDfspCertificateCommand(
-                new EnrollDfspCertificateCommand.Input(request.fspId, request.csrPem, request.note),
+                new EnrollDfspCertificateCommand.Input(request.fspId, request.csrPem, request.note, audit),
             ),
         );
     }
@@ -94,14 +98,16 @@ export class DfspCertificateController {
     }
 
     @Post(':id/revoke')
+    @AuditAction(ActivityAction.CertificateRevoke)
     @RequiresPermission(PermissionKey.PARTICIPANT_CERT_REVOKE)
     async revoke(
         @Param('id') id: string,
         @Body() request: RevokeDfspCertificateRequest,
+        @AuditContext() audit?: ActivityAuditContext,
     ): Promise<RevokeDfspCertificateCommand.Output> {
         return this.commandBus.execute(
             new RevokeDfspCertificateCommand(
-                new RevokeDfspCertificateCommand.Input(id, request?.reason),
+                new RevokeDfspCertificateCommand.Input(id, request?.reason, audit),
             ),
         );
     }

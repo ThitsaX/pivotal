@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
+import {ActivityAuditContext} from '@core/audit/activity';
 import {Role, User} from '../model';
 
 export class UpdateUserCommand {
@@ -17,6 +18,7 @@ export namespace UpdateUserCommand {
             public readonly roleId?:          string,
             public readonly fspId?:           string | null,
             public readonly isActive?:        boolean,
+            public readonly audit?: ActivityAuditContext,
         ) {
         }
     }

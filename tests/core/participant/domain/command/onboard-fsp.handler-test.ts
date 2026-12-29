@@ -1,3 +1,4 @@
+import {auditWriterStub, withMockTransaction} from '../../../../support/activity-audit-stub';
 import * as assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {OnboardFspCommand, OnboardFspHandler} from '../../../../../packages/core/participant/domain/command';
@@ -34,6 +35,7 @@ class FakeKeys {
 }
 
 const participants = {
+    transaction: withMockTransaction,
     findByName: () => Promise.resolve(null),
     save: (participant: any) => Promise.resolve({...participant, id: 'id-1'}),
 };
@@ -59,7 +61,7 @@ class FakeProvisioner extends JwsKeyProvisioner {
 }
 
 function handler(ledger: FakeLedger, keys: FakeKeys, provisioner: JwsKeyProvisioner): OnboardFspHandler {
-    return new OnboardFspHandler(ledger as any, participants as any, keys as any, provisioner);
+    return new OnboardFspHandler(ledger as any, participants as any, keys as any, provisioner, auditWriterStub);
 }
 
 const command = new OnboardFspCommand(new OnboardFspCommand.Input('DemoDFSP3', [], 'https://cb', PUBLIC_KEY));
@@ -120,6 +122,7 @@ describe('OnboardFspHandler', () => {
 
         let saved: Participant | undefined;
         const repository = {
+            transaction: withMockTransaction,
             findByName: () => Promise.resolve(existing),
             save: (participant: Participant) => {
                 saved = participant;
@@ -132,6 +135,7 @@ describe('OnboardFspHandler', () => {
             repository as any,
             new FakeKeys() as any,
             new FakeProvisioner(true, PUBLIC_KEY),
+            auditWriterStub,
         ).execute(command);
 
         assert.equal(saved?.governmentPayerDisplayName, undefined);

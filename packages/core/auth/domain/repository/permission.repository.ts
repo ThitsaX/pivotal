@@ -3,7 +3,7 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {DbTarget} from '@shared/typeorm';
-import {In, Repository} from 'typeorm';
+import {EntityManager, In, Repository} from 'typeorm';
 import {Permission} from '../model';
 import {PIVOTAL_DB_READ_CONNECTION_NAME, PIVOTAL_DB_WRITE_CONNECTION_NAME} from './pivotal-connection-name';
 
@@ -26,11 +26,11 @@ export class PermissionRepository {
         return this.getRepository(target).findOne({where: {keyName}});
     }
 
-    async findByKeyNames(keyNames: string[], target: DbTarget = DbTarget.Read): Promise<Permission[]> {
+    async findByKeyNames(keyNames: string[], target: DbTarget = DbTarget.Read, manager?: EntityManager): Promise<Permission[]> {
         if (keyNames.length === 0) {
             return [];
         }
-        return this.getRepository(target).find({where: {keyName: In(keyNames)}});
+        return this.getRepository(target, manager).find({where: {keyName: In(keyNames)}});
     }
 
     async findAll(target: DbTarget = DbTarget.Read): Promise<Permission[]> {
@@ -41,7 +41,10 @@ export class PermissionRepository {
         return this.getRepository(target).count();
     }
 
-    private getRepository(target: DbTarget): Repository<Permission> {
+    private getRepository(target: DbTarget, manager?: EntityManager): Repository<Permission> {
+        if (manager != null) {
+            return manager.getRepository(Permission);
+        }
 
         if (target === DbTarget.Write) {
             return this.writeRepository;

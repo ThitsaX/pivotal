@@ -70,6 +70,7 @@ export class AxiosClientBuilder {
     private httpsAgent: https.Agent | undefined;
     private mutualTlsOptions: AxiosClientMutualTlsOptions | undefined;
     private httpLoggerEnabled = false;
+    private httpLoggerIncludePayload = true;
 
     static newBuilder(): AxiosClientBuilder {
         return new AxiosClientBuilder();
@@ -220,9 +221,10 @@ export class AxiosClientBuilder {
         return this;
     }
 
-    withHttpLogger(enabled: boolean): AxiosClientBuilder {
+    withHttpLogger(enabled: boolean, includePayload = true): AxiosClientBuilder {
 
         this.httpLoggerEnabled = enabled;
+        this.httpLoggerIncludePayload = includePayload;
 
         return this;
     }
@@ -301,7 +303,7 @@ export class AxiosClientBuilder {
 
         const instance = axios.create(config);
         const httpLoggerInterceptor = this.httpLoggerEnabled
-            ? new HttpLoggerInterceptor()
+            ? new HttpLoggerInterceptor(undefined, this.httpLoggerIncludePayload)
             : undefined;
 
         if (httpLoggerInterceptor != null) {

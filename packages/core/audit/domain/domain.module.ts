@@ -3,6 +3,7 @@
 import {DynamicModule, Module} from '@nestjs/common';
 import {CqrsModule} from '@nestjs/cqrs';
 import {TypeOrmModule as NestJsTypeOrmModule} from '@nestjs/typeorm';
+import {ActivityAuditModule} from '@core/audit/activity';
 import {CentralLedgerAxios, CentralLedgerAxiosParams, CentralLedgerFacade} from '@shared/central-ledger';
 import {DbTarget, TypeOrmModule} from '@shared/typeorm';
 import {
@@ -107,6 +108,7 @@ export class AuditDomainModule {
                 }),
                 NestJsTypeOrmModule.forFeature(Entities, PIVOTAL_DB_WRITE_CONNECTION_NAME),
                 NestJsTypeOrmModule.forFeature(Entities, PIVOTAL_DB_READ_CONNECTION_NAME),
+                ActivityAuditModule,
             ],
             providers: [
                 ...Repositories,
