@@ -24,6 +24,7 @@ import ParticipantUpdateSigningKeysPage from './participant/ParticipantUpdateSig
 import ParticipantOnboardingPage from './participant/ParticipantOnboardingPage.vue';
 import ParticipantRegisterEndpointPage from './participant/ParticipantRegisterEndpointPage.vue';
 import ParticipantCertificatesPage from './participant/ParticipantCertificatesPage.vue';
+import GeneralSettingsPage from './settings/GeneralSettingsPage.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -77,6 +78,7 @@ const pageComponentByKey: Record<ViewKey, Component> = {
     'admin-users': UsersAdminPage,
     'admin-roles': RolesAdminPage,
     'admin-permissions': PermissionsAdminPage,
+    'settings-general': GeneralSettingsPage,
 };
 
 const warnedMenuKeys = new Set<string>();

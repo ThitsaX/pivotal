@@ -25,6 +25,10 @@ const variant = computed((): string => {
         return 'admin-permissions';
     }
 
+    if (props.item === 'settings-general') {
+        return 'settings-general';
+    }
+
     if (props.item.includes('onboarding')) {
         return 'onboarding';
     }
@@ -176,6 +180,20 @@ const variant = computed((): string => {
     >
         <circle cx="7.5" cy="9" r="3" stroke="currentColor" stroke-width="1.7" />
         <path d="m9.7 7.2 7 7m-2.5-.5 1.5 1.5m-3-3 1.4 1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+
+    <svg
+        v-else-if="variant === 'settings-general'"
+        class="h-4 w-4 shrink-0"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        aria-hidden="true"
+    >
+        <path d="M3 6h3m4 0h7M3 14h7m4 0h3" stroke-linecap="round" />
+        <circle cx="8" cy="6" r="2" />
+        <circle cx="12" cy="14" r="2" />
     </svg>
 
     <svg
