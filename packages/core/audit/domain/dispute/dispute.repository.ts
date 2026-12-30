@@ -191,12 +191,12 @@ export class DisputeRepository {
         const ids = rows.map((row) => row.correlationId);
         const events: Array<{
             transferId: string; action: string; actorFspId: string | null; actorName: string | null;
-            own: number; createdAt: Date; toStatus: string; note: string | null;
+            own: number | string | null; createdAt: Date; toStatus: string; note: string | null;
             files: string;
         }> = await this.transactions.query(
             `SELECT t.correlation_id AS transferId, e.action, e.actor_fsp_id AS actorFspId,
                     CASE WHEN e.actor_fsp_id <=> ? THEN e.actor_email END AS actorName,
-                    e.actor_id = ? AS own, e.created_at AS createdAt, e.to_status AS toStatus, e.note,
+                    CAST(e.actor_id AS CHAR) = ? AS own, e.created_at AS createdAt, e.to_status AS toStatus, e.note,
                     (SELECT COUNT(*) FROM transaction_dispute_evidence f WHERE f.event_id = e.id) AS files
              FROM transactions t JOIN transaction_dispute_events e ON t.id = e.transaction_id
              WHERE t.correlation_id IN (?) AND (? IS NULL OR t.payer_fsp = ? OR t.payee_fsp = ?)
@@ -236,7 +236,8 @@ export class DisputeRepository {
                 historyCount: history.length,
                 commentCount: group.filter((event) => event.note && !['automatic', 'migrated'].includes(event.action)).length,
                 submittedBy: author(submission),
-                submittedByMe: Boolean(submission?.own),
+                // MySQL can return the comparison as '0' or '1' with bigNumberStrings enabled.
+                submittedByMe: submission?.own === 1 || submission?.own === '1',
                 submittedAt: submission?.createdAt ?? null,
                 evidenceCount: Number(submission?.files ?? 0),
                 resolvedBy: current?.toStatus === DisputeStatus.Resolved ? author(current) : null,
