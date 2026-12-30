@@ -31,6 +31,10 @@ export namespace AuditPartiesRequestCommand {
             public readonly quotingCurrency: Currency | null = null,
             public readonly quotingAmount: string | null = null,
             public readonly amountType: string | null = null,
+            public readonly payerDisplayName: string | null = null,
+            public readonly payerFirstName: string | null = null,
+            public readonly payerMiddleName: string | null = null,
+            public readonly payerLastName: string | null = null,
         ) {
         }
     }

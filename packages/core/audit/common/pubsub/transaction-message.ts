@@ -108,6 +108,10 @@ export namespace TransactionMessage {
         payerHomeTransactionId?: string | null;
         quotingCurrency?: Currency | null;
         quotingAmount?: string | null;
+        payerDisplayName?: string | null;
+        payerFirstName?: string | null;
+        payerMiddleName?: string | null;
+        payerLastName?: string | null;
         request?: unknown | null;
         response?: unknown | null;
         error?: unknown | null;
