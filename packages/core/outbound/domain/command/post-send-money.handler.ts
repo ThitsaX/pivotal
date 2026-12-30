@@ -205,6 +205,7 @@ export class PostSendMoneyHandler
 
         const headers = FspiopHeaders.Values.Parties.forRequest(correlationId, source, destination);
         try {
+            const from = this.governmentPayerNameResolver.resolve(source, request.from, request.subScenario);
             await this.auditPublisher.publish(
                 TransactionMessage.request(
                     TransactionMessage.InvocationPhase.Parties,
@@ -226,10 +227,10 @@ export class PostSendMoneyHandler
                         payerHomeTransactionId: request.homeTransactionId ?? null,
                         quotingCurrency: request.currency,
                         quotingAmount: request.amount,
-                        payerDisplayName: request.from.displayName ?? null,
-                        payerFirstName: request.from.firstName ?? null,
-                        payerMiddleName: request.from.middleName ?? null,
-                        payerLastName: request.from.lastName ?? null,
+                        payerDisplayName: from.displayName ?? null,
+                        payerFirstName: from.firstName ?? null,
+                        payerMiddleName: from.middleName ?? null,
+                        payerLastName: from.lastName ?? null,
                         request: {
                             partyIdType: type,
                             partyId: id,
@@ -263,7 +264,6 @@ export class PostSendMoneyHandler
 
             const callback = await waiter.promise;
             const resolvedDestination = PostSendMoneyHandler.resolveDestination(callback, destination);
-            const from = this.governmentPayerNameResolver.resolve(source, request.from, request.subScenario);
             const cachedTransaction = PostSendMoneyHandler.toTransferRequest(
                 request,
                 callback,

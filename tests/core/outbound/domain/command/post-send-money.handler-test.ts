@@ -10,6 +10,8 @@ import {FspParty, SendMoneyRequest} from '../../../../../packages/core/outbound/
 import {
     AmountType,
     Currency,
+    FspiopErrors,
+    FspiopException,
     FspiopHeaders,
     FspiopPubSubSubjects,
     PartiesTypeIDPutResponse,
@@ -211,21 +213,30 @@ describe('PostSendMoneyHandler optional payee FSP', () => {
         assert.equal((auditMessages[1]?.content as {payerDisplayName?: unknown}).payerDisplayName, undefined);
     });
 
-    it('fills a blank government payer name on the cached payer, the cached from and the response', async () => {
+    it('uses the same government payer name for the initial audit, cache and response across a refresh', async () => {
         let cachedRequest: TransferRequest | undefined;
         const sendMoneyRequest = request();
         sendMoneyRequest.subScenario = 'GOVERNMENT_TO_PERSON';
+        const names = new Map([['payerfsp', 'Treasury']]);
+        const events: TransactionMessage[] = [];
 
         const handler = createHandler({
+            async publish(message) {
+                events.push(message);
+            },
+            async getParties() {
+                names.set('payerfsp', 'Updated Treasury');
+            },
             async set(_key: string, value: unknown): Promise<void> {
                 cachedRequest = value as TransferRequest;
             },
-        }, new Map([['payerfsp', 'Treasury']]));
+        }, names);
 
         const output = await handler.execute(new PostSendMoneyCommand(
             new PostSendMoneyCommand.Input('transfer-1', 'payerfsp', sendMoneyRequest),
         ));
 
+        assert.equal((events[0].content as TransactionMessage.PartiesContent).payerDisplayName, 'Treasury');
         assert.equal(sendMoneyRequest.from.displayName, undefined);
         assert.notEqual(cachedRequest?.from, sendMoneyRequest.from);
         assert.equal(cachedRequest?.from.displayName, 'Treasury');
@@ -233,6 +244,36 @@ describe('PostSendMoneyHandler optional payee FSP', () => {
         assert.equal(output.response.from?.displayName, 'Treasury');
         assert.equal(cachedRequest?.from.idValue, '2769100001');
     });
+
+    for (const [error, supplied, expected] of [
+        [FspiopErrors.SERVER_TIMED_OUT, undefined, 'Treasury'],
+        [FspiopErrors.PARTY_NOT_FOUND, 'Education Ministry', 'Education Ministry'],
+    ] as const) {
+        it(`audits the effective G2P payer name when lookup fails with ${error.errorType.code}`, async () => {
+            const input = request();
+            input.subScenario = 'GOVERNMENT_TO_PERSON_SALARY';
+            input.from.displayName = supplied;
+            input.from.firstName = 'Sender';
+            const events: TransactionMessage[] = [];
+            const handler = createHandler({
+                async publish(message) {
+                    events.push(message);
+                },
+                async waitFor() {
+                    throw new FspiopException(error, 'Party lookup failed');
+                },
+            }, new Map([['payerfsp', 'Treasury']]));
+
+            await assert.rejects(handler.execute(new PostSendMoneyCommand(
+                new PostSendMoneyCommand.Input('transfer-1', 'payerfsp', input),
+            )), (err: unknown) => err instanceof FspiopException && err.errorDefinition === error);
+
+            const audit = events[0].content as TransactionMessage.PartiesContent;
+            assert.equal(audit.payerDisplayName, expected);
+            assert.equal(audit.payerFirstName, 'Sender');
+            assert.equal(input.from.displayName, supplied);
+        });
+    }
 
     it('leaves the payer name blank when the source has none, even if the body names a configured DFSP', async () => {
         let cachedRequest: TransferRequest | undefined;
