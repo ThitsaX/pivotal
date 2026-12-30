@@ -215,6 +215,10 @@ export class AuditTransactionConsumer implements OnModuleInit {
                             content.quotingCurrency ?? null,
                             content.quotingAmount ?? null,
                             content.amountType ?? null,
+                            content.payerDisplayName ?? null,
+                            content.payerFirstName ?? null,
+                            content.payerMiddleName ?? null,
+                            content.payerLastName ?? null,
                         ),
                     ),
                 );

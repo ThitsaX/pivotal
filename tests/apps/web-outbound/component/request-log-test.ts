@@ -166,6 +166,41 @@ describe('Request log', () => {
         assert.deepEqual(lines.map(({transferId}) => transferId), ['transfer-1', 'transfer-1']);
     });
 
+    for (const path of ['/secured/SENDMONEY', '/SECURED/SendMoney/']) {
+        it(`preserves the payer alert fields and MDC for POST ${path}`, () => {
+            const middleware = new RequestLogMiddleware();
+            const lines = captureMiddlewareLogs(middleware);
+            middleware.use({
+                method: 'POST', path, originalUrl: path, headers: {},
+                body: {from: {idValue: 'PayerAbC', fspId: 'ORANGE'}},
+            } as unknown as Request, {} as Response, () => {});
+
+            assert.deepEqual(lines.map(({idValue}) => idValue), ['PayerAbC', 'PayerAbC']);
+            assert.match(lines[1]!.line, /^Post Send Money request .*"from":\{[^}]*"fspId":"ORANGE"/);
+        });
+    }
+
+    for (const [method, path] of [
+        ['PUT', '/secured/SendMoney/AbC123/'],
+        ['GET', '/SECURED/TRANSFERSTATUS/AbC123/'],
+    ] as const) {
+        it(`preserves the original URL and transfer ID for ${method} ${path}`, () => {
+            const middleware = new RequestLogMiddleware();
+            const lines = captureMiddlewareLogs(middleware);
+            middleware.use({
+                method, path, originalUrl: path, headers: {'fspiop-source': 'ORANGE'},
+                body: method === 'PUT' ? {acceptQuote: true} : undefined,
+            } as unknown as Request, {} as Response, () => {});
+
+            assert.equal(lines.length, method === 'PUT' ? 2 : 1);
+            assert.ok(lines[0]!.line.startsWith(`Request headers: {"method":"${method}","url":"${path}"`));
+            assert.ok(lines.every(({transferId}) => transferId === 'AbC123'));
+            if (method === 'PUT') {
+                assert.match(lines[1]!.line, /^Put SendMoney Accept Quote Request for TransferId AbC123/);
+            }
+        });
+    }
+
     it('logs only headers for a bodyless request', () => {
         const middleware = new RequestLogMiddleware();
         const lines = captureMiddlewareLogs(middleware);

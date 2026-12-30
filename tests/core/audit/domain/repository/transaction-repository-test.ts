@@ -6,8 +6,11 @@ import {TransactionRepository} from '../../../../../packages/core/audit/domain/r
 
 class CapturingQueryBuilder {
     readonly where: Array<{sql: string; params?: Record<string, unknown>}> = [];
+    selected: string[] = [];
+    records: Transaction[] = [];
 
-    select(): this {
+    select(columns?: string[]): this {
+        this.selected = columns ?? [];
         return this;
     }
 
@@ -28,8 +31,8 @@ class CapturingQueryBuilder {
         return this;
     }
 
-    async getMany(): Promise<never[]> {
-        return [];
+    async getMany(): Promise<Transaction[]> {
+        return this.records;
     }
 }
 
@@ -138,6 +141,19 @@ describe('TransactionRepository', () => {
             queries[0]?.params[30],
             JSON.stringify(partiesResponse),
         );
+        assert.ok(columns.includes('payer_name'));
+        assert.ok(columns.includes('payee_name'));
+        assert.equal(queries[0]?.params.length, columns.length);
+        assert.equal(queries[0]?.params[columns.indexOf('payer_name')], null);
+        assert.equal(queries[0]?.params[columns.indexOf('payee_name')], null);
+        assert.match(
+            queries[0]?.sql ?? '',
+            /payer_name = COALESCE\(transactions\.payer_name, VALUES\(payer_name\)\)/,
+        );
+        assert.match(
+            queries[0]?.sql ?? '',
+            /payee_name = COALESCE\(transactions\.payee_name, VALUES\(payee_name\)\)/,
+        );
     });
 
     it('saves new entities by correlation ID and preserves database BIGINT IDs exactly', async () => {
@@ -196,5 +212,49 @@ describe('TransactionRepository', () => {
         const resolved = await repository.resolveDispute('missing-transfer', new Date());
 
         assert.equal(resolved, false);
+    });
+
+    it('selects stored party names only for report downloads', async () => {
+        const reportQuery = new CapturingQueryBuilder();
+        const listQuery = new CapturingQueryBuilder();
+        const namedRecord = Object.assign(new Transaction(), {
+            id: '1',
+            correlationId: 'transfer-named',
+            payerFsp: 'payerfsp',
+            payeeFsp: 'payeefsp',
+            payerName: 'Aung Min',
+            payeeName: null,
+            transactionStartedAt: new Date('2026-07-20T03:15:30.000Z'),
+        });
+        reportQuery.records = [namedRecord];
+        const repository = new TransactionRepository({} as never, {
+            createQueryBuilder(): CapturingQueryBuilder {
+                return reportQuery.selected.length === 0 && listQuery.selected.length === 0
+                    ? reportQuery
+                    : listQuery;
+            },
+        } as never);
+
+        const reportPage = await repository.findForReport(
+            new FindTransactionsQuery.Criteria(),
+            new FindTransactionsQuery.Order(),
+            undefined,
+            20,
+        );
+
+        assert.ok(reportQuery.selected.includes('transaction.payerName'));
+        assert.ok(reportQuery.selected.includes('transaction.payeeName'));
+        assert.equal(reportPage.records[0]?.payerName, 'Aung Min');
+        assert.equal(reportPage.records[0]?.payeeName, null);
+        assert.equal(reportPage.records[0]?.transferId, 'transfer-named');
+
+        await repository.find(
+            new FindTransactionsQuery.Criteria(),
+            new FindTransactionsQuery.Cursor(),
+            new FindTransactionsQuery.Order(),
+        );
+
+        assert.equal(listQuery.selected.includes('transaction.payerName'), false);
+        assert.equal(listQuery.selected.includes('transaction.payeeName'), false);
     });
 });

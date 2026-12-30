@@ -56,6 +56,7 @@ describe('Dispute management database workflow', {skip: !mysqlUrl && !mysqlSocke
             'V1_8__add_amount_type_to_transactions.sql',
             'V1_9__add_dispute_resolved_at_to_transactions.sql',
             'V1_10__generate_transaction_ids_in_database.sql',
+            'V1_11__add_transaction_party_names.sql',
         ]) {
             await migrate(file);
         }
