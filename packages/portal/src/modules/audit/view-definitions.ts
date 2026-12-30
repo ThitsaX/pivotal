@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import type {ViewDefinition, ViewKey, SelectOption} from './types';
+import {DISPUTE_RESOLUTIONS, DISPUTE_STATUS, disputeLabel} from './disputes';
 import {TransactionScenario} from '../../../../shared/fspiop/dto/transaction-scenario';
 
 const BOOL_OPTIONS: SelectOption[] = [
@@ -143,7 +144,16 @@ export const VIEW_DEFINITIONS: ViewDefinition[] = [
             {key: 'transferType', label: 'Transaction Type', type: 'select', options: TRANSACTION_SCENARIO_OPTIONS},
             {key: 'subScenario', label: 'Sub Scenario', type: 'text', placeholder: '(Any)'},
             {key: 'error', label: 'Has Error', type: 'select', options: BOOL_OPTIONS},
-            {key: 'dispute', label: 'Possible Dispute', type: 'select', options: BOOL_OPTIONS},
+            {key: 'payeeDispute', label: 'Payee Dispute', type: 'select', options: BOOL_OPTIONS},
+            {key: 'payerDispute', label: 'Payer Dispute', type: 'select', options: BOOL_OPTIONS},
+            {key: 'disputeResolutionStatus', label: 'Dispute Resolution Status', type: 'select', options: [
+                {label: '(Any)', value: ''},
+                ...Object.values(DISPUTE_STATUS).map((value) => ({label: value, value})),
+            ]},
+            {key: 'disputeResolution', label: 'Dispute Resolution', type: 'select', options: [
+                {label: '(Any)', value: ''},
+                ...DISPUTE_RESOLUTIONS.map((value) => ({label: disputeLabel(value), value})),
+            ]},
             {key: 'transactionStartAtStart', label: 'Transaction Start (Start)', type: 'datetime'},
             {key: 'transactionStartAtEnd', label: 'Transaction Start (End)', type: 'datetime'},
         ],

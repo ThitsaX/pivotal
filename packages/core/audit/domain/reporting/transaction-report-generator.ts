@@ -50,7 +50,10 @@ export class TransactionReportGenerator {
         {header: 'Transfer State in Hub', key: 'transferState'},
         {header: 'Use Case', key: 'useCase'},
         {header: 'Amount Type', key: 'amountType'},
-        {header: 'Disputed', key: 'dispute'},
+        {header: 'Payee Dispute', key: 'payeeDispute'},
+        {header: 'Payer Dispute', key: 'payerDispute'},
+        {header: 'Dispute Resolution Status', key: 'disputeResolutionStatus'},
+        {header: 'Dispute Resolution', key: 'disputeResolution'},
         {header: 'Account Lookup Error', key: 'partiesError'},
         {header: 'Quote Call Error', key: 'quotesError'},
         {header: 'Transfer Call Error', key: 'transfersError'},
@@ -242,6 +245,18 @@ export class TransactionReportGenerator {
             sheetRowNumber++;
         }
 
+        return {
+            bytes: TransactionReportGenerator.workbook(sheetRows),
+            rowCount: result.rows.length,
+            nextCursor: result.nextCursor,
+        };
+    }
+
+    static spreadsheet(rows: readonly (readonly unknown[])[]): Buffer {
+        return this.workbook(rows.map((row, index) => this.xlsxRow(index + 1, row)));
+    }
+
+    private static workbook(sheetRows: string[]): Buffer {
         const zip = new AdmZip();
 
         zip.addFile('[Content_Types].xml', Buffer.from(TransactionReportGenerator.xlsxContentTypes(), 'utf8'));
@@ -251,11 +266,7 @@ export class TransactionReportGenerator {
         zip.addFile('xl/styles.xml', Buffer.from(TransactionReportGenerator.xlsxStyles(), 'utf8'));
         zip.addFile('xl/worksheets/sheet1.xml', Buffer.from(TransactionReportGenerator.xlsxSheet(sheetRows), 'utf8'));
 
-        return {
-            bytes: zip.toBuffer(),
-            rowCount: result.rows.length,
-            nextCursor: result.nextCursor,
-        };
+        return zip.toBuffer();
     }
 
     private async readRows(
@@ -410,7 +421,9 @@ export class TransactionReportGenerator {
             return '';
         }
 
-        const normalized = TransactionReportGenerator.safeTextValue(value);
+        const normalized = typeof value === 'boolean'
+            ? (value ? 'TRUE' : 'FALSE')
+            : TransactionReportGenerator.safeTextValue(value);
         const escaped = normalized.replace(/"/g, '""');
 
         if (/[",\n\r]/.test(escaped)) {
@@ -437,6 +450,10 @@ export class TransactionReportGenerator {
 
         if (typeof value === 'number' && Number.isFinite(value)) {
             return `<c r="${reference}"><v>${value}</v></c>`;
+        }
+
+        if (typeof value === 'boolean') {
+            return `<c r="${reference}" t="b"><v>${value ? 1 : 0}</v></c>`;
         }
 
         return `<c r="${reference}" t="inlineStr"><is><t>${TransactionReportGenerator.xmlValue(

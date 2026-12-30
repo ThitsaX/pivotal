@@ -12,6 +12,7 @@ import {PartyIdType, TransactionScenario} from '@shared/fspiop';
 import {AuthUser} from '../../decorators';
 import {QueryParamsUtil} from '../query-params.util';
 import {AUDIT_MAX_LIMIT} from './audit.tokens';
+import {DisputeQueryParams, readDisputeFilters} from './dispute-query-params';
 
 @Controller('audit/transactions')
 export class TransactionsAuditController {
@@ -55,6 +56,7 @@ export class TransactionsAuditController {
         @Query('size') size: string | undefined,
         @Query('orderColumn') orderColumn: string | undefined,
         @Query('orderDirection') orderDirection: string | undefined,
+        @Query() disputeQuery: DisputeQueryParams = {},
     ): Promise<FindTransactionsQuery.Output> {
         const accessScope = TransactionsAuditController.resolveListAccessScope(claims, payerFsp, payeeFsp);
 
@@ -77,6 +79,7 @@ export class TransactionsAuditController {
             transactionStartAtEnd,
             error,
             dispute,
+            disputeQuery,
         });
 
         const cursorRequest = TransactionsAuditController.resolveCursor(cursor, direction, size);
@@ -125,6 +128,7 @@ export class TransactionsAuditController {
         @Query('transactionStartAtEnd') transactionStartAtEnd: string | undefined,
         @Query('error') error: string | undefined,
         @Query('dispute') dispute: string | undefined,
+        @Query() disputeQuery: DisputeQueryParams = {},
     ): Promise<CountTransactionsQuery.Output> {
         const accessScope = TransactionsAuditController.resolveListAccessScope(claims, payerFsp, payeeFsp);
 
@@ -147,6 +151,7 @@ export class TransactionsAuditController {
             transactionStartAtEnd,
             error,
             dispute,
+            disputeQuery,
         });
 
         return this.queryBus.execute(
@@ -202,6 +207,7 @@ export class TransactionsAuditController {
             transactionStartAt,
             QueryParamsUtil.toOptionalBoolean(params.error, 'error'),
             QueryParamsUtil.toOptionalBoolean(params.dispute, 'dispute'),
+            readDisputeFilters(params.disputeQuery),
         );
     }
 
@@ -348,5 +354,6 @@ export namespace TransactionsAuditController {
         transactionStartAtEnd: string | undefined;
         error: string | undefined;
         dispute: string | undefined;
+        disputeQuery: DisputeQueryParams;
     };
 }

@@ -18,6 +18,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
         description: 'Every hub-side permission, plus audit. Equivalent to the seeded ADMIN role.',
         scope:       'HUB',
         permissionKeys: [
+            PermissionKey.DISPUTE_HUB_VIEW,
             PermissionKey.HUB_CURRENCY_ADD,
             PermissionKey.HUB_SIGNING_KEYS_UPDATE,
             PermissionKey.PARTICIPANT_LIST,
@@ -32,6 +33,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
             PermissionKey.PARTICIPANT_CERT_REVOKE,
             PermissionKey.AUDIT_TRANSACTIONS_LIST,
             PermissionKey.AUDIT_TRANSACTIONS_VIEW,
+            PermissionKey.AUDIT_DISPUTES_MAKE,
             PermissionKey.AUDIT_DASHBOARD_VIEW,
             PermissionKey.ADMIN_USERS_MANAGE,
             PermissionKey.ADMIN_ROLES_MANAGE,
@@ -78,6 +80,46 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
         permissionKeys: [
             PermissionKey.AUDIT_TRANSACTIONS_LIST,
             PermissionKey.AUDIT_TRANSACTIONS_VIEW,
+        ],
+    },
+    {
+        key:         'hub-dispute-maker',
+        label:       'Hub Dispute Maker',
+        description: 'Review and assign reported disputes.',
+        scope:       'HUB',
+        permissionKeys: [
+            PermissionKey.DISPUTE_HUB_VIEW,
+            PermissionKey.AUDIT_TRANSACTIONS_LIST,
+            PermissionKey.AUDIT_TRANSACTIONS_VIEW,
+            PermissionKey.AUDIT_DISPUTES_MAKE,
+        ],
+    },
+    {
+        key:         'dfsp-dispute-maker',
+        label:       'DFSP Dispute Maker',
+        description: 'Report disputes and submit resolution or debit cancellation records for one FSP.',
+        scope:       'DFSP',
+        permissionKeys: [
+            PermissionKey.DISPUTE_VIEW,
+            PermissionKey.DISPUTE_RESOLVE_SUBMIT,
+            PermissionKey.DISPUTE_CANCEL_SUBMIT,
+            PermissionKey.AUDIT_TRANSACTIONS_LIST,
+            PermissionKey.AUDIT_TRANSACTIONS_VIEW,
+            PermissionKey.AUDIT_DISPUTES_MAKE,
+        ],
+    },
+    {
+        key:         'dfsp-dispute-checker',
+        label:       'DFSP Dispute Checker',
+        description: 'Review and approve or reject submitted dispute actions for one FSP.',
+        scope:       'DFSP',
+        permissionKeys: [
+            PermissionKey.DISPUTE_VIEW,
+            PermissionKey.DISPUTE_RESOLVE_APPROVE,
+            PermissionKey.DISPUTE_CANCEL_APPROVE,
+            PermissionKey.AUDIT_TRANSACTIONS_LIST,
+            PermissionKey.AUDIT_TRANSACTIONS_VIEW,
+            PermissionKey.AUDIT_DISPUTES_CHECK,
         ],
     },
     {

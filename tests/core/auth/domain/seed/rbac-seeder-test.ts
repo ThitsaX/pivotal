@@ -135,15 +135,15 @@ describe('RbacSeeder', () => {
         state = freshState();
     });
 
-    it('cold-boot seeds 3 roles / 19 permissions / 26 role_permissions / 12 menus / 13 menu_permissions', async () => {
+    it('cold-boot seeds the role, permission, and menu catalogues', async () => {
 
         const result = await makeSeeder(state).seed();
 
         assert.equal(result.roles.inserted, 3);
-        assert.equal(result.permissions.inserted, 19);
-        assert.equal(result.rolePermissions.inserted, 26);
-        assert.equal(result.menus.inserted, 12);
-        assert.equal(result.menuPermissions.inserted, 13);
+        assert.equal(result.permissions.inserted, 27);
+        assert.equal(result.rolePermissions.inserted, 34);
+        assert.equal(result.menus.inserted, 13);
+        assert.equal(result.menuPermissions.inserted, 15);
 
         for (const step of Object.values(result)) {
             assert.equal(step.skipped, false);
@@ -168,6 +168,12 @@ describe('RbacSeeder', () => {
 
         assert.equal(state.permissions.get('audit.transactions.list')!.scope, 'BOTH');
         assert.equal(state.permissions.get('audit.transactions.view')!.scope, 'BOTH');
+        assert.equal(state.permissions.get('audit.disputes.make')!.scope, 'BOTH');
+        assert.equal(state.permissions.get('audit.disputes.check')!.scope, 'DFSP');
+        assert.equal(state.permissions.get('dispute.view')!.scope, 'DFSP');
+        assert.equal(state.permissions.get('dispute.resolve.approve')!.scope, 'DFSP');
+        assert.equal(state.permissions.get('dispute.cancelDebit.submit')!.scope, 'DFSP');
+        assert.equal(state.permissions.get('dispute.hub.view')!.scope, 'HUB');
         assert.equal(state.permissions.get('admin.users.manage')!.scope, 'HUB');
         assert.equal(state.permissions.get('admin.dfsp-users.manage')!.scope, 'DFSP');
         assert.equal(state.permissions.get('hub.currency.add')!.scope, 'HUB');
@@ -205,7 +211,7 @@ describe('RbacSeeder', () => {
         const dfspAdminGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspAdminRoleId);
         const dfspGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspRoleId);
 
-        assert.equal(adminGrants.length, 19);
+        assert.equal(adminGrants.length, state.permissions.size);
         assert.equal(dfspAdminGrants.length, 4);
         assert.equal(dfspGrants.length, 3);
     });

@@ -16,7 +16,7 @@ export const API_BASE_URL = (
 
 export interface ApiErrorBody {
     code?: string;
-    message?: string;
+    message?: string | string[];
 }
 
 export class ApiError extends Error {
@@ -93,7 +93,8 @@ async function parseBody(response: Response): Promise<unknown> {
 function toErrorMessage(status: number, body: unknown, statusText: string): {code?: string; message: string} {
     const errorBody = (body != null && typeof body === 'object') ? body as ApiErrorBody : null;
     const code = errorBody?.code?.trim();
-    const message = errorBody?.message?.trim();
+    const rawMessage = errorBody?.message;
+    const message = Array.isArray(rawMessage) ? rawMessage.join(' ') : typeof rawMessage === 'string' ? rawMessage.trim() : undefined;
 
     if (message != null && message.length > 0) {
         return {code: code != null && code.length > 0 ? code : undefined, message};
@@ -115,7 +116,7 @@ async function dispatch(
 
     const headers: Record<string, string> = {Accept: 'application/json'};
 
-    if (body !== undefined && body !== null) {
+    if (body !== undefined && body !== null && !(body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
     }
 
@@ -131,7 +132,7 @@ async function dispatch(
     };
 
     if (body !== undefined && body !== null) {
-        init.body = JSON.stringify(body);
+        init.body = body instanceof FormData ? body : JSON.stringify(body);
     }
 
     const response = await fetch(requestUrl(path), init);
@@ -200,8 +201,8 @@ function postWithoutAuthRetry<T>(path: string, body?: unknown): Promise<T> {
     return request<T>('POST', path, body, {skipAuthRetry: true});
 }
 
-async function download(path: string): Promise<Response> {
-    const response = await dispatch('GET', path, undefined, {});
+async function download(path: string, body?: unknown): Promise<Response> {
+    const response = await dispatch(body === undefined ? 'GET' : 'POST', path, body, {});
 
     if (!response.ok) {
         const parsed = await parseBody(response);

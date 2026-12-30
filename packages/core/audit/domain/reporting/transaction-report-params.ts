@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2024-2026 ThitsaWorks Pte. Ltd.
 import {FindTransactionsQuery} from '../query/find-transactions.query';
+import {DisputeResolution, DisputeStatus, DisputeType} from '../dispute/dispute-workflow';
 
 export class TransactionReportParams {
 
@@ -28,6 +29,11 @@ export class TransactionReportParams {
             transactionStartAtEnd:        criteria.transactionStartAt?.endExclusive?.toISOString() ?? '',
             error:                        criteria.error == null ? '' : String(criteria.error),
             dispute:                      criteria.dispute == null ? '' : String(criteria.dispute),
+            payeeDispute:                  String(criteria.disputeFilters?.payeeDispute ?? ''),
+            payerDispute:                  String(criteria.disputeFilters?.payerDispute ?? ''),
+            disputeResolutionStatus:       criteria.disputeFilters?.status ?? '',
+            disputeResolution:             criteria.disputeFilters?.resolution ?? '',
+            disputeType:                   criteria.disputeFilters?.type ?? '',
             orderColumn:                  order.column,
             orderDirection:               order.direction,
             accessFspId:                  accessScope?.fspId ?? '',
@@ -53,6 +59,13 @@ export class TransactionReportParams {
             TransactionReportParams.toDateRange(params.transactionStartAtStart, params.transactionStartAtEnd),
             TransactionReportParams.toOptionalBoolean(params.error),
             TransactionReportParams.toOptionalBoolean(params.dispute),
+            {
+                payeeDispute: TransactionReportParams.toOptionalBoolean(params.payeeDispute),
+                payerDispute: TransactionReportParams.toOptionalBoolean(params.payerDispute),
+                status: TransactionReportParams.emptyToUndefined(params.disputeResolutionStatus) as DisputeStatus | 'open' | 'all' | undefined,
+                resolution: TransactionReportParams.emptyToUndefined(params.disputeResolution) as DisputeResolution | undefined,
+                type: TransactionReportParams.emptyToUndefined(params.disputeType) as DisputeType | undefined,
+            },
         );
     }
 

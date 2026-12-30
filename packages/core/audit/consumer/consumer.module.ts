@@ -5,6 +5,7 @@ import {DynamicModule, Module, Provider} from '@nestjs/common';
 import {NatsClientService, NatsClientServiceModule} from '@shared/nats';
 import {
     AuditDomainModule,
+    DisputeScheduler,
     LiveStatsStore,
     LiveStatsWriter,
     RollupLock,
@@ -50,6 +51,7 @@ export class AuditConsumerModule {
 
     private static createProviders(asyncOptions: AuditConsumerModule.AsyncOptions): Provider[] {
         return [
+            DisputeScheduler,
             {
                 provide: AuditTransactionConsumer,
                 useFactory: (ncs: NatsClientService, commandBus: CommandBus, liveStats: LiveStatsWriter) =>

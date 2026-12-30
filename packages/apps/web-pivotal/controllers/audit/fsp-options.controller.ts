@@ -1,6 +1,6 @@
 import {Controller, Get, Inject} from '@nestjs/common';
 import {QueryBus} from '@nestjs/cqrs';
-import {PermissionKey, RequiresPermission} from '@core/auth/domain';
+import {PermissionKey, RequiresAnyPermission} from '@core/auth/domain';
 import {ListCentralLedgerParticipantsQuery} from '@core/participant/domain';
 
 export interface AuditFspOption {
@@ -19,7 +19,7 @@ export class AuditFspOptionsController {
     }
 
     @Get()
-    @RequiresPermission(PermissionKey.AUDIT_TRANSACTIONS_LIST)
+    @RequiresAnyPermission(PermissionKey.AUDIT_TRANSACTIONS_LIST, PermissionKey.DISPUTE_VIEW, PermissionKey.DISPUTE_HUB_VIEW)
     async listFspOptions(): Promise<AuditFspOption[]> {
         const participants: ListCentralLedgerParticipantsQuery.Output = await this.queryBus.execute(
             new ListCentralLedgerParticipantsQuery(),

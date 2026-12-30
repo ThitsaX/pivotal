@@ -65,6 +65,12 @@ const ROLE_SEEDS: RoleSeed[] = [
 ];
 
 const PERMISSION_SEEDS: PermissionSeed[] = [
+    {keyName: PermissionKey.DISPUTE_VIEW, scope: 'DFSP', description: 'View and comment on disputes involving this DFSP.'},
+    {keyName: PermissionKey.DISPUTE_RESOLVE_SUBMIT, scope: 'DFSP', description: 'Submit payee resolutions.'},
+    {keyName: PermissionKey.DISPUTE_RESOLVE_APPROVE, scope: 'DFSP', description: 'Approve or reject payee resolutions.'},
+    {keyName: PermissionKey.DISPUTE_CANCEL_SUBMIT, scope: 'DFSP', description: 'Record a payer refund.'},
+    {keyName: PermissionKey.DISPUTE_CANCEL_APPROVE, scope: 'DFSP', description: 'Approve or reject payer refunds.'},
+    {keyName: PermissionKey.DISPUTE_HUB_VIEW, scope: 'HUB', description: 'View and comment on Hub disputes.'},
     {keyName: PermissionKey.HUB_CURRENCY_ADD,                scope: 'HUB',  description: 'Provision hub settlement accounts for a new currency.'},
     {keyName: PermissionKey.HUB_SIGNING_KEYS_UPDATE,         scope: 'HUB',  description: 'Register the Hub\'s JWS public key, used to verify messages the Hub signs.'},
     {keyName: PermissionKey.PARTICIPANT_LIST,                scope: 'HUB',  description: 'View the list of registered participants.'},
@@ -79,6 +85,8 @@ const PERMISSION_SEEDS: PermissionSeed[] = [
     {keyName: PermissionKey.PARTICIPANT_CERT_REVOKE,          scope: 'HUB',  description: 'Revoke a participant client certificate before it expires.'},
     {keyName: PermissionKey.AUDIT_TRANSACTIONS_LIST,         scope: 'BOTH', description: 'Query the audited transactions list.'},
     {keyName: PermissionKey.AUDIT_TRANSACTIONS_VIEW,         scope: 'BOTH', description: 'View a single audited transaction by transfer ID.'},
+    {keyName: PermissionKey.AUDIT_DISPUTES_MAKE,             scope: 'BOTH', description: 'Report, assign, or submit dispute actions for the user’s participant or the Hub.'},
+    {keyName: PermissionKey.AUDIT_DISPUTES_CHECK,            scope: 'DFSP', description: 'Approve or reject dispute actions for the user’s DFSP.'},
     {keyName: PermissionKey.AUDIT_DASHBOARD_VIEW,            scope: 'BOTH', description: 'View the transaction statistics dashboard.'},
     {keyName: PermissionKey.ADMIN_USERS_MANAGE,              scope: 'HUB',  description: 'Manage portal user accounts (list, create, update, reset password, deactivate).'},
     {keyName: PermissionKey.ADMIN_DFSP_USERS_MANAGE,         scope: 'DFSP', description: 'Manage portal user accounts within the same FSP.'},
@@ -111,6 +119,7 @@ const MENU_SEEDS: MenuSeed[] = [
     { menuKey: 'participant-add-signing-keys', groupLabel: 'Participant', label: 'JWS Policy', route: '/views/participant-add-signing-keys', sortOrder: 40, permissionKey: PermissionKey.PARTICIPANT_SIGNING_KEYS_UPDATE },
     { menuKey: 'participant-certificates', groupLabel: 'Participant', label: 'Certificates', route: '/views/participant-certificates', sortOrder: 50, permissionKey: PermissionKey.PARTICIPANT_CERT_VIEW },
     { menuKey: 'transactions', groupLabel: 'Audit', label: 'Find Transactions', route: '/views/transactions', sortOrder: 10, permissionKey: PermissionKey.AUDIT_TRANSACTIONS_LIST },
+    { menuKey: 'disputes', groupLabel: 'Audit', label: 'Disputes', route: '/views/disputes', sortOrder: 20, permissionKey: PermissionKey.DISPUTE_VIEW },
     { menuKey: 'admin-users', groupLabel: 'Admin', label: 'Users', route: '/views/admin-users', sortOrder: 10, permissionKey: PermissionKey.ADMIN_USERS_MANAGE },
     { menuKey: 'admin-roles', groupLabel: 'Admin', label: 'Roles', route: '/views/admin-roles', sortOrder: 20, permissionKey: PermissionKey.ADMIN_ROLES_MANAGE },
     { menuKey: 'admin-permissions', groupLabel: 'Admin', label: 'Permissions', route: '/views/admin-permissions', sortOrder: 30, permissionKey: PermissionKey.ADMIN_PERMISSIONS_LIST },
@@ -255,6 +264,13 @@ export class RbacSeeder {
             }
 
             await this.menuPermissionRepository.save(new MenuPermission(menu.id, permission.id));
+            inserted += 1;
+        }
+
+        const disputesMenu = await this.menuRepository.findByMenuKey('disputes', DbTarget.Write);
+        const hubView = await this.permissionRepository.findByKeyName(PermissionKey.DISPUTE_HUB_VIEW, DbTarget.Write);
+        if (disputesMenu && hubView) {
+            await this.menuPermissionRepository.save(new MenuPermission(disputesMenu.id, hubView.id));
             inserted += 1;
         }
 

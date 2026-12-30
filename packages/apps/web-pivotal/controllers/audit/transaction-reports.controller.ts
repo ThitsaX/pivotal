@@ -26,6 +26,7 @@ import {PartyIdType, TransactionScenario} from '@shared/fspiop';
 import type {Request, Response} from 'express';
 import {AuthUser} from '../../decorators';
 import {QueryParamsUtil} from '../query-params.util';
+import {DisputeQueryParams, readDisputeFilters} from './dispute-query-params';
 
 @Controller('audit/transactions/reports')
 export class TransactionReportsAuditController {
@@ -67,6 +68,7 @@ export class TransactionReportsAuditController {
         @Query('orderColumn') orderColumn: string | undefined,
         @Query('orderDirection') orderDirection: string | undefined,
         @Query('fileType') fileType: string | undefined,
+        @Query() disputeQuery: DisputeQueryParams = {},
     ): Promise<CreateTransactionReportCommand.Output> {
         const accessScope = TransactionReportsAuditController.resolveListAccessScope(claims, payerFsp, payeeFsp);
         const criteria = TransactionReportsAuditController.toCriteria(
@@ -90,6 +92,7 @@ export class TransactionReportsAuditController {
         transactionCompletedAtEnd,
             error,
             dispute,
+            disputeQuery,
         );
         const order = new FindTransactionsQuery.Order(
             QueryParamsUtil.toEnum(
@@ -236,6 +239,7 @@ export class TransactionReportsAuditController {
         _transactionCompletedAtEnd: string | undefined,
         error: string | undefined,
         dispute: string | undefined,
+        disputeQuery: DisputeQueryParams,
     ): FindTransactionsQuery.Criteria {
         return new FindTransactionsQuery.Criteria(
             QueryParamsUtil.toOptionalString(payerFsp),
@@ -261,6 +265,7 @@ export class TransactionReportsAuditController {
             ),
             QueryParamsUtil.toOptionalBoolean(error, 'error'),
             QueryParamsUtil.toOptionalBoolean(dispute, 'dispute'),
+            readDisputeFilters(disputeQuery),
         );
     }
 

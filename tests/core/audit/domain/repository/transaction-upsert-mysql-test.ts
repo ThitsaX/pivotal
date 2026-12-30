@@ -59,6 +59,8 @@ describe('Transaction audit database IDs', {skip: !mysqlUrl && !mysqlSocket}, ()
         }
         await connection.query(await migration('V1_10__generate_transaction_ids_in_database.sql'));
         await connection.query(await migration('V1_11__add_transaction_party_names.sql'));
+        await connection.query(await migration('V1_12__add_transaction_dispute_management.sql'));
+        await connection.query(await migration('V1_13__dispute_queue_dates.sql'));
 
         pool = createPool({...options, database, connectionLimit: 5});
         const adapter = {query: async (sql: string, params: unknown[]) => (await pool.query(sql, params))[0]};

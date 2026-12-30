@@ -8,13 +8,16 @@ import EmptyMenuState from '../components/EmptyMenuState.vue';
 import IdentityBadge from '../components/IdentityBadge.vue';
 import SidebarMenuIcon from '../components/SidebarMenuIcon.vue';
 import thitsaworksLogo from '../assets/thitsaworks_logo.jpg';
+import {disputeViewsFor, resolveDisputeView, pendingBadges, refreshPendingBadges} from '../modules/audit/dispute-views';
 import {DESKTOP_BREAKPOINT} from '../modules/audit/helpers';
 import type {ViewKey} from '../modules/audit/types';
+import {authStore} from '../stores/auth.store';
 import {menuStore, type MenuGroup, type MenuItem} from '../stores/menu.store';
 import PermissionsAdminPage from './admin/PermissionsPage.vue';
 import RolesAdminPage from './admin/RolesPage.vue';
 import UsersAdminPage from './admin/UsersPage.vue';
 import TransactionsPage from './audit/TransactionsPage.vue';
+import DisputesPage from './audit/DisputesPage.vue';
 import DashboardPage from './DashboardPage.vue';
 import HubAddCurrencyPage from './hub/HubAddCurrencyPage.vue';
 import HubUpdateSigningKeysPage from './hub/HubUpdateSigningKeysPage.vue';
@@ -74,6 +77,7 @@ const pageComponentByKey: Record<ViewKey, Component> = {
     'participant-register-endpoint': ParticipantRegisterEndpointPage,
     'participant-certificates': ParticipantCertificatesPage,
     transactions: TransactionsPage,
+    disputes: DisputesPage,
     'admin-users': UsersAdminPage,
     'admin-roles': RolesAdminPage,
     'admin-permissions': PermissionsAdminPage,
@@ -90,6 +94,7 @@ const visibleGroups = computed((): MenuGroup[] => {
 
     for (const group of menuStore.state.groups) {
         const visibleMenus: MenuItem[] = [];
+        let disputeMenu: MenuItem | undefined;
 
         for (const menu of group.menus) {
 
@@ -103,11 +108,26 @@ const visibleGroups = computed((): MenuGroup[] => {
                 continue;
             }
 
-            visibleMenus.push(menu);
+            if (menu.key === 'disputes') {
+                disputeMenu = menu;
+            } else {
+                visibleMenus.push(menu);
+            }
         }
 
         if (visibleMenus.length > 0) {
             groups.push({label: group.label, menus: visibleMenus});
+        }
+        if (disputeMenu !== undefined) {
+            const menu = disputeMenu;
+            groups.push({
+                label: 'Dispute Management',
+                menus: disputeViewsFor(authStore.state.user?.fspId).map((view) => ({
+                    ...menu,
+                    label: view.title,
+                    route: view.id === 'all' ? menu.route : `${menu.route}?view=${view.id}`,
+                })),
+            });
         }
     }
     return groups;
@@ -282,6 +302,21 @@ const navigateToMenu = (menu: MenuItem): void => {
     closeSidebarOnMobile();
 };
 
+watch(() => [authStore.state.user?.fspId, visibleMenuKeys.value.has('disputes')] as const, ([fsp, enabled]) => {
+    pendingBadges.value = {};
+    if (enabled) void refreshPendingBadges(fsp ?? null);
+}, {immediate: true});
+
+const badge = (menu: MenuItem) => menu.key === 'disputes'
+    ? pendingBadges.value[String(router.resolve(menu.route).query.view)] : undefined;
+
+const isMenuActive = (menu: MenuItem): boolean => {
+    if (activeViewKey.value !== menu.key) return false;
+    if (menu.key !== 'disputes') return true;
+    const active = resolveDisputeView(authStore.state.user?.fspId, route.query.view);
+    return (router.resolve(menu.route).query.view ?? 'all') === active.id;
+};
+
 const openDashboard = (): void => {
     void router.push('/');
     closeSidebarOnMobile();
@@ -406,20 +441,22 @@ const openFirstMenuInGroup = (group: MenuGroup): void => {
 
                         <button
                             v-for="menu in group.menus"
-                            :key="menu.key"
+                            :key="menu.route"
                             type="button"
+                            :aria-current="isMenuActive(menu) ? 'page' : undefined"
                             :class="[
                                 'group flex w-full items-center gap-2.5 border px-3 py-2.5 text-left text-sm font-semibold transition',
-                                !isDashboardActive && activeViewKey === menu.key
+                                isMenuActive(menu)
                                     ? 'border-accentWarm bg-accentWarm text-white'
                                     : 'border-transparent bg-transparent text-ink hover:border-accent/35 hover:text-accent',
                             ]"
                             @click="navigateToMenu(menu)"
                         >
-                            <span :class="[!isDashboardActive && activeViewKey === menu.key ? 'text-white' : 'text-[#d97706] group-hover:text-[#b45309]']">
+                            <span :class="[isMenuActive(menu) ? 'text-white' : 'text-[#d97706] group-hover:text-[#b45309]']">
                                 <SidebarMenuIcon :item="menu.key" />
                             </span>
                             <span>{{ menu.label }}</span>
+                            <span v-if="badge(menu) != null" class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs tabular-nums text-slate-700">{{ badge(menu) }}</span>
                         </button>
                     </section>
                     </div>
