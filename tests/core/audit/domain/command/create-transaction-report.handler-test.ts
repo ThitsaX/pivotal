@@ -622,7 +622,7 @@ describe('CreateTransactionReportHandler', () => {
         }
     });
 
-    it('appends payer and payee names after the existing report columns', async () => {
+    it('places payer and payee names after their Sub ID columns', async () => {
         const generator = new TransactionReportGenerator(
             reportTransactionRepository([
                 {
@@ -645,9 +645,8 @@ describe('CreateTransactionReportHandler', () => {
         const namedValues = parseCsvRecord(namedRow);
         const historicalValues = parseCsvRecord(historicalRow);
 
-        assert.equal(csvHeaders.at(-2), 'Payer Name');
-        assert.equal(csvHeaders.at(-1), 'Payee Name');
-        assert.equal(csvHeaders.indexOf('Patch Call Error'), csvHeaders.length - 3);
+        assert.equal(csvHeaders[csvHeaders.indexOf('Payer Sub ID') + 1], 'Payer Name');
+        assert.equal(csvHeaders[csvHeaders.indexOf('Payee Sub ID') + 1], 'Payee Name');
         assert.equal(namedValues[csvHeaders.indexOf('Payer Name')], 'Aung Min');
         assert.equal(namedValues[csvHeaders.indexOf('Payee Name')], 'Merchant One');
         assert.equal(historicalValues[csvHeaders.indexOf('Payer Name')], '');
@@ -655,13 +654,14 @@ describe('CreateTransactionReportHandler', () => {
 
         const sheet = xlsxSheet(await generator.generate(reportRequest('xlsx'), {}));
 
-        assert.match(sheet, /<c r="AC1"[^>]*><is><t>Patch Call Error<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AD1"[^>]*><is><t>Payer Name<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AE1"[^>]*><is><t>Payee Name<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AD2"[^>]*><is><t>Aung Min<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AE2"[^>]*><is><t>Merchant One<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AD3"\/>/);
-        assert.match(sheet, /<c r="AE3"\/>/);
+        assert.match(sheet, /<c r="I1"[^>]*><is><t>Payer Sub ID<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J1"[^>]*><is><t>Payer Name<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="N1"[^>]*><is><t>Payee Sub ID<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="O1"[^>]*><is><t>Payee Name<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J2"[^>]*><is><t>Aung Min<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="O2"[^>]*><is><t>Merchant One<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J3"\/>/);
+        assert.match(sheet, /<c r="O3"\/>/);
     });
 
     it('escapes payer and payee names and treats spreadsheet formulas as text', async () => {
@@ -702,11 +702,11 @@ describe('CreateTransactionReportHandler', () => {
 
         const sheet = xlsxSheet(await generator.generate(reportRequest('xlsx'), {}));
 
-        assert.match(sheet, /<c r="AD2"[^>]*><is><t>Aung, &quot;Min&quot;<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AE2"[^>]*><is><t>&apos;=Payee\+1<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AD3"[^>]*><is><t>&apos;\+Payer<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AE3"[^>]*><is><t>&apos;@Payee<\/t><\/is><\/c>/);
-        assert.match(sheet, /<c r="AD4"[^>]*><is><t>&apos;-Payer<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J2"[^>]*><is><t>Aung, &quot;Min&quot;<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="O2"[^>]*><is><t>&apos;=Payee\+1<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J3"[^>]*><is><t>&apos;\+Payer<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="O3"[^>]*><is><t>&apos;@Payee<\/t><\/is><\/c>/);
+        assert.match(sheet, /<c r="J4"[^>]*><is><t>&apos;-Payer<\/t><\/is><\/c>/);
     });
 
     it('splits large XLSX transaction reports into a ZIP of XLSX parts', async () => {

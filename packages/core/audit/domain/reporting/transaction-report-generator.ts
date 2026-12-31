@@ -35,10 +35,12 @@ export class TransactionReportGenerator {
         {header: 'Payer ID Type', key: 'payerIdType'},
         {header: 'Payer ID', key: 'payerId'},
         {header: 'Payer Sub ID', key: 'payerSubId'},
+        {header: 'Payer Name', key: 'payerName'},
         {header: 'Payer Home Transaction ID', key: 'payerHomeTransactionId'},
         {header: 'Payee ID Type', key: 'payeeIdType'},
         {header: 'Payee ID', key: 'payeeId'},
         {header: 'Payee Sub ID', key: 'payeeSubId'},
+        {header: 'Payee Name', key: 'payeeName'},
         {header: 'Payee Home Transaction ID', key: 'payeeHomeTransactionId'},
         {header: 'Currency', key: 'quotingCurrency'},
         {header: 'Amount', key: 'quotingAmount'},
@@ -55,8 +57,6 @@ export class TransactionReportGenerator {
         {header: 'Quote Call Error', key: 'quotesError'},
         {header: 'Transfer Call Error', key: 'transfersError'},
         {header: 'Patch Call Error', key: 'patchError'},
-        {header: 'Payer Name', key: 'payerName'},
-        {header: 'Payee Name', key: 'payeeName'},
     ];
 
     private static readonly NULL_TEXT_COLUMN_KEYS = new Set([
