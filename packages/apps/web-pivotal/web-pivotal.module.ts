@@ -5,6 +5,7 @@ import {APP_GUARD} from '@nestjs/core';
 import {AuditDomainModule, LiveStatsStore} from '@core/audit/domain';
 import {AuthDomainModule} from '@core/auth/domain';
 import {ParticipantDomainModule} from '@core/participant/domain';
+import {SystemDomainModule} from '@core/system/domain';
 import {
     AddFspCurrencyController,
     AddHubCurrencyController,
@@ -23,6 +24,7 @@ import {
     PermissionsAdminController,
     RolePresetsAdminController,
     RolesAdminController,
+    SystemAssetsController,
     TransactionReportsAuditController,
     TransactionsAuditController,
     UpdateAccessKeyController,
@@ -64,11 +66,17 @@ export class WebPivotalModule {
                                                          inject: asyncOptions.inject ?? [],
                                                          useFactory: asyncOptions.useFactory,
                                                      }),
+                SystemDomainModule.forRootAsync({
+                                                    imports: asyncOptions.imports ?? [],
+                                                    inject: asyncOptions.inject ?? [],
+                                                    useFactory: asyncOptions.useFactory,
+                                                }),
                 ...(asyncOptions.imports ?? []),
             ],
             controllers: [
                 AuthController,
                 MeController,
+                SystemAssetsController,
                 HealthController,
                 OnboardFspController,
                 AddFspCurrencyController,
@@ -135,7 +143,8 @@ export namespace WebPivotalModule {
     export interface RequiredSettings
         extends AuditDomainModule.RequiredSettings,
             AuthDomainModule.RequiredSettings,
-            ParticipantDomainModule.RequiredSettings {
+            ParticipantDomainModule.RequiredSettings,
+            SystemDomainModule.RequiredSettings {
         auditMaxLimit(): number;
         redisUrl(): string;
     }

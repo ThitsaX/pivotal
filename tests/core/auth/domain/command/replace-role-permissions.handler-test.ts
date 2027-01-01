@@ -29,6 +29,7 @@ const PERMISSION_SCOPES: Record<string, PermissionScope> = {
     [PermissionKey.AUDIT_TRANSACTIONS_VIEW]:   'BOTH',
     [PermissionKey.PARTICIPANT_LIST]:          'HUB',
     [PermissionKey.PARTICIPANT_ACCESS_KEY_UPDATE]: 'HUB',
+    [PermissionKey.SETTINGS_APPEARANCE_UPDATE]:    'HUB',
 };
 
 function freshState(): State {
@@ -274,19 +275,40 @@ describe('ReplaceRolePermissionsHandler', () => {
         assert.equal(state.invalidateForRoleCalls.length, 0);
     });
 
-    it('rejects 400 ROLE_PERMISSION_SCOPE_MISMATCH when a DFSP role is given a HUB-only perm', async () => {
+    it('allows a custom HUB operator role to manage portal appearance', async () => {
 
         const state = freshState();
-        addUserRole(state, 'role-dfsp', 'DFSP_ROLE', 'DFSP', []);
+        const role = addUserRole(state, 'role-ops', 'OPS', 'HUB', []);
+        const key = PermissionKey.SETTINGS_APPEARANCE_UPDATE;
 
-        await assert.rejects(
-            makeHandler(state).execute(new ReplaceRolePermissionsCommand(
-                new ReplaceRolePermissionsCommand.Input('role-dfsp', [PermissionKey.PARTICIPANT_ACCESS_KEY_UPDATE]),
-            )),
-            (error: unknown) => error instanceof BadRequestException
-                && (error.getResponse() as {code: string}).code === 'ADMIN_ROLE_PERMISSION_SCOPE_MISMATCH',
-        );
+        await makeHandler(state).execute(new ReplaceRolePermissionsCommand(
+            new ReplaceRolePermissionsCommand.Input(role.id, [key]),
+        ));
+
+        assert.deepEqual(state.replaceCalls, [{
+            roleId: role.id,
+            permissionIds: [state.permissionsByKey.get(key)!.id],
+        }]);
+        assert.deepEqual(state.invalidateForRoleCalls, [role.id]);
     });
+
+    for (const key of [PermissionKey.PARTICIPANT_ACCESS_KEY_UPDATE, PermissionKey.SETTINGS_APPEARANCE_UPDATE]) {
+        it(`rejects assigning HUB-only ${key} to a DFSP role without changing grants or sessions`, async () => {
+
+            const state = freshState();
+            addUserRole(state, 'role-dfsp', 'DFSP_ROLE', 'DFSP', []);
+
+            await assert.rejects(
+                makeHandler(state).execute(new ReplaceRolePermissionsCommand(
+                    new ReplaceRolePermissionsCommand.Input('role-dfsp', [key]),
+                )),
+                (error: unknown) => error instanceof BadRequestException
+                    && (error.getResponse() as {code: string}).code === 'ADMIN_ROLE_PERMISSION_SCOPE_MISMATCH',
+            );
+            assert.equal(state.replaceCalls.length, 0);
+            assert.equal(state.invalidateForRoleCalls.length, 0);
+        });
+    }
 
     it('allows BOTH-scoped perms to be assigned to either HUB or DFSP roles', async () => {
 

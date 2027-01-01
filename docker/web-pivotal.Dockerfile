@@ -72,5 +72,6 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/packages/core/audit/domain/sql ./packages/core/audit/domain/sql
 COPY --from=builder /app/packages/core/auth/domain/sql ./packages/core/auth/domain/sql
 COPY --from=builder /app/packages/core/participant/domain/sql ./packages/core/participant/domain/sql
+COPY --from=builder /app/packages/core/system/domain/sql ./packages/core/system/domain/sql
 EXPOSE 3202
 CMD ["node", "dist/packages/apps/web-pivotal/main.js"]

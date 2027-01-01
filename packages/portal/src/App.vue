@@ -2,9 +2,10 @@
 <!-- Copyright 2024-2026 ThitsaWorks Pte. Ltd. -->
 
 <script setup lang="ts">
-import {watch} from 'vue';
+import {watch, watchEffect} from 'vue';
 import ToastOutlet from './components/ToastOutlet.vue';
 import {resumeStoredReportPolling} from './composables/useDownloadReportState';
+import {appearanceStore, clearAppearanceStore, loadAppearanceStore} from './stores/appearance.store';
 import {authStore} from './stores/auth.store';
 
 watch(
@@ -12,10 +13,20 @@ watch(
     (isAuthenticated): void => {
         if (isAuthenticated) {
             resumeStoredReportPolling();
+            void loadAppearanceStore();
+        } else {
+            clearAppearanceStore();
         }
     },
     {immediate: true},
 );
+
+const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+if (favicon) {
+    watchEffect(() => {
+        favicon.href = appearanceStore.state.faviconUrl;
+    });
+}
 </script>
 
 <template>

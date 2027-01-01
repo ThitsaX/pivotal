@@ -17,11 +17,13 @@ import {WebPivotalSettings} from './required.settings';
 const AUDIT_SQL_LOCATION = 'packages/core/audit/domain/sql';
 const AUTH_SQL_LOCATION = 'packages/core/auth/domain/sql';
 const PARTICIPANT_SQL_LOCATION = 'packages/core/participant/domain/sql';
+const SYSTEM_SQL_LOCATION = 'packages/core/system/domain/sql';
 const ROOT_ENV_LOCATION = '.env';
 const MODULE_ENV_LOCATION = 'packages/apps/web-pivotal/.env';
 const AUDIT_MIGRATION_TABLE = 'audit_migration_history';
 const AUTH_MIGRATION_TABLE = 'auth_migration_history';
 const PARTICIPANT_MIGRATION_TABLE = 'participant_migration_history';
+const SYSTEM_MIGRATION_TABLE = 'system_migration_history';
 const ROOT_MARKER_FILE = 'package.json';
 const ROOT_MARKER_DIR = 'packages';
 
@@ -122,6 +124,7 @@ const bootstrap = async (): Promise<void> => {
     const auditLocation = resolve(repoRoot, AUDIT_SQL_LOCATION);
     const authLocation = resolve(repoRoot, AUTH_SQL_LOCATION);
     const participantLocation = resolve(repoRoot, PARTICIPANT_SQL_LOCATION);
+    const systemLocation = resolve(repoRoot, SYSTEM_SQL_LOCATION);
 
     Logger.log(`Running audit migrations from ${auditLocation}.`, 'Bootstrap');
     const auditResult = await DbMigration.migrate(
@@ -150,6 +153,16 @@ const bootstrap = async (): Promise<void> => {
 
     Logger.log(
         `Participant migrations done — executed: ${participantResult.migrationsExecuted}.`,
+        'Bootstrap',
+    );
+
+    Logger.log(`Running system migrations from ${systemLocation}.`, 'Bootstrap');
+    const systemResult = await DbMigration.migrate(
+        createMigrationSettings(SYSTEM_MIGRATION_TABLE, [systemLocation]),
+    );
+
+    Logger.log(
+        `System migrations done — executed: ${systemResult.migrationsExecuted}.`,
         'Bootstrap',
     );
 

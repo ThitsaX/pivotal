@@ -22,4 +22,5 @@ export const KNOWN_VIEW_KEYS: readonly ViewKey[] = [
     'admin-users',
     'admin-roles',
     'admin-permissions',
+    'settings-general',
 ];

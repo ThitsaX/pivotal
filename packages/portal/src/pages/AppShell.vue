@@ -7,9 +7,9 @@ import {useRoute, useRouter} from 'vue-router';
 import EmptyMenuState from '../components/EmptyMenuState.vue';
 import IdentityBadge from '../components/IdentityBadge.vue';
 import SidebarMenuIcon from '../components/SidebarMenuIcon.vue';
-import thitsaworksLogo from '../assets/thitsaworks_logo.jpg';
 import {DESKTOP_BREAKPOINT} from '../modules/audit/helpers';
 import type {ViewKey} from '../modules/audit/types';
+import {appearanceStore} from '../stores/appearance.store';
 import {menuStore, type MenuGroup, type MenuItem} from '../stores/menu.store';
 import PermissionsAdminPage from './admin/PermissionsPage.vue';
 import RolesAdminPage from './admin/RolesPage.vue';
@@ -24,6 +24,7 @@ import ParticipantUpdateSigningKeysPage from './participant/ParticipantUpdateSig
 import ParticipantOnboardingPage from './participant/ParticipantOnboardingPage.vue';
 import ParticipantRegisterEndpointPage from './participant/ParticipantRegisterEndpointPage.vue';
 import ParticipantCertificatesPage from './participant/ParticipantCertificatesPage.vue';
+import GeneralSettingsPage from './settings/GeneralSettingsPage.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -77,6 +78,7 @@ const pageComponentByKey: Record<ViewKey, Component> = {
     'admin-users': UsersAdminPage,
     'admin-roles': RolesAdminPage,
     'admin-permissions': PermissionsAdminPage,
+    'settings-general': GeneralSettingsPage,
 };
 
 const warnedMenuKeys = new Set<string>();
@@ -305,7 +307,7 @@ const openFirstMenuInGroup = (group: MenuGroup): void => {
             @click="isSidebarOpen = true"
         >
             <img
-                :src="thitsaworksLogo"
+                :src="appearanceStore.state.logoUrl"
                 alt="Open menu"
                 class="h-7 w-7 rounded-full object-cover"
             >
@@ -332,7 +334,7 @@ const openFirstMenuInGroup = (group: MenuGroup): void => {
                             @click="isSidebarOpen = false"
                         >
                             <img
-                                :src="thitsaworksLogo"
+                                :src="appearanceStore.state.logoUrl"
                                 alt="Collapse menu"
                                 class="h-7 w-7 rounded-full object-cover"
                             >
@@ -453,7 +455,7 @@ const openFirstMenuInGroup = (group: MenuGroup): void => {
                     @click="isSidebarOpen = true"
                 >
                     <img
-                        :src="thitsaworksLogo"
+                        :src="appearanceStore.state.logoUrl"
                         alt="Open menu"
                         class="h-7 w-7 rounded-full object-cover"
                     >

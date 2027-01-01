@@ -288,6 +288,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
+      SYSTEM_ASSET_S3_PREFIX: ${SYSTEM_ASSET_S3_PREFIX:-system-assets/}
       WEB_PIVOTAL_PORT: ${WEB_PIVOTAL_PORT:-3202}
       CENTRAL_LEDGER_URL: ${CENTRAL_LEDGER_URL:-http://host.docker.internal:3001}
       CENTRAL_LEDGER_SOCKET_TIMEOUT_MS: ${CENTRAL_LEDGER_SOCKET_TIMEOUT_MS:-}

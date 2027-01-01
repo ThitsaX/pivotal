@@ -68,6 +68,15 @@
         "tsConfigPath": "packages/core/auth/domain/tsconfig.app.json"
       }
     },
+    "core-system-domain": {
+      "type": "library",
+      "root": "packages/core/system/domain",
+      "entryFile": "index",
+      "sourceRoot": "packages/core/system/domain",
+      "compilerOptions": {
+        "tsConfigPath": "packages/core/system/domain/tsconfig.app.json"
+      }
+    },
     "core-audit-consumer": {
       "type": "library",
       "root": "packages/core/audit/consumer",

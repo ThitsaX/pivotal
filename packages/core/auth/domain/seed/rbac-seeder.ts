@@ -84,6 +84,7 @@ const PERMISSION_SEEDS: PermissionSeed[] = [
     {keyName: PermissionKey.ADMIN_DFSP_USERS_MANAGE,         scope: 'DFSP', description: 'Manage portal user accounts within the same FSP.'},
     {keyName: PermissionKey.ADMIN_ROLES_MANAGE,              scope: 'HUB',  description: 'Manage portal roles and their granted permissions.'},
     {keyName: PermissionKey.ADMIN_PERMISSIONS_LIST,          scope: 'HUB',  description: 'Browse the read-only permission catalogue.'},
+    {keyName: PermissionKey.SETTINGS_APPEARANCE_UPDATE,      scope: 'HUB',  description: 'Update the portal logo and browser favicon.'},
 ];
 
 const ROLE_GRANTS: Record<string, string[]> = {
@@ -114,6 +115,7 @@ const MENU_SEEDS: MenuSeed[] = [
     { menuKey: 'admin-users', groupLabel: 'Admin', label: 'Users', route: '/views/admin-users', sortOrder: 10, permissionKey: PermissionKey.ADMIN_USERS_MANAGE },
     { menuKey: 'admin-roles', groupLabel: 'Admin', label: 'Roles', route: '/views/admin-roles', sortOrder: 20, permissionKey: PermissionKey.ADMIN_ROLES_MANAGE },
     { menuKey: 'admin-permissions', groupLabel: 'Admin', label: 'Permissions', route: '/views/admin-permissions', sortOrder: 30, permissionKey: PermissionKey.ADMIN_PERMISSIONS_LIST },
+    { menuKey: 'settings-general', groupLabel: 'Settings', label: 'General', route: '/views/settings-general', sortOrder: 10, permissionKey: PermissionKey.SETTINGS_APPEARANCE_UPDATE },
 ];
 
 @Injectable()

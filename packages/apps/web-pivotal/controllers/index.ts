@@ -23,3 +23,4 @@ export * from './admin/permissions.controller';
 export * from './admin/role-presets.controller';
 export * from './admin/roles.controller';
 export * from './admin/users.controller';
+export * from './system/system-assets.controller';

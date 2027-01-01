@@ -135,15 +135,15 @@ describe('RbacSeeder', () => {
         state = freshState();
     });
 
-    it('cold-boot seeds 3 roles / 19 permissions / 26 role_permissions / 12 menus / 13 menu_permissions', async () => {
+    it('cold-boot seeds 3 roles / 20 permissions / 27 role_permissions / 13 menus / 14 menu_permissions', async () => {
 
         const result = await makeSeeder(state).seed();
 
         assert.equal(result.roles.inserted, 3);
-        assert.equal(result.permissions.inserted, 19);
-        assert.equal(result.rolePermissions.inserted, 26);
-        assert.equal(result.menus.inserted, 12);
-        assert.equal(result.menuPermissions.inserted, 13);
+        assert.equal(result.permissions.inserted, 20);
+        assert.equal(result.rolePermissions.inserted, 27);
+        assert.equal(result.menus.inserted, 13);
+        assert.equal(result.menuPermissions.inserted, 14);
 
         for (const step of Object.values(result)) {
             assert.equal(step.skipped, false);
@@ -205,9 +205,40 @@ describe('RbacSeeder', () => {
         const dfspAdminGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspAdminRoleId);
         const dfspGrants = state.rolePermissions.filter((rp) => rp.roleId === dfspRoleId);
 
-        assert.equal(adminGrants.length, 19);
+        assert.equal(adminGrants.length, 20);
         assert.equal(dfspAdminGrants.length, 4);
         assert.equal(dfspGrants.length, 3);
+    });
+
+    it('seeds the HUB appearance permission for ADMIN only', async () => {
+
+        await makeSeeder(state).seed();
+
+        const permission = state.permissions.get('settings.appearance.update');
+        assert.ok(permission);
+        assert.equal(permission.scope, 'HUB');
+        const roleIds = state.rolePermissions
+            .filter((grant) => grant.permissionId === permission.id)
+            .map((grant) => grant.roleId);
+        assert.deepEqual(roleIds, [state.roles.get(ADMIN_ROLE_CODE)!.id]);
+    });
+
+    it('gates Settings > General on the appearance permission', async () => {
+
+        await makeSeeder(state).seed();
+
+        const menu = state.menus.get('settings-general');
+        assert.ok(menu);
+        assert.equal(menu.groupLabel, 'Settings');
+        assert.equal(menu.label, 'General');
+        assert.equal(menu.route, '/views/settings-general');
+        assert.equal(menu.sortOrder, 10);
+        assert.equal(menu.isActive, true);
+
+        const permissionIds = state.menuPermissions
+            .filter((link) => link.menuId === menu.id)
+            .map((link) => link.permissionId);
+        assert.deepEqual(permissionIds, [state.permissions.get('settings.appearance.update')!.id]);
     });
 
     it('seeds the admin permission keys', async () => {

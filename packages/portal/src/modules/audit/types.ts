@@ -12,7 +12,8 @@ export type ViewKey =
     | 'transactions'
     | 'admin-users'
     | 'admin-roles'
-    | 'admin-permissions';
+    | 'admin-permissions'
+    | 'settings-general';
 
 export type FieldType = 'text' | 'datetime' | 'select';
 export type OrderDirection = 'ASC' | 'DESC';
